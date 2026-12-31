@@ -394,6 +394,15 @@ nav.bottom .badge{
         <button type="button" class="toggle on" id="tglDesc" onclick="toggleDesc(this)"></button>
       </div>
 
+      <label class="field">
+        <span>🔗 খবরের লিংক কোথায় থাকবে?</span>
+        <div class="seg">
+          <button type="button" data-link="none" onclick="pickLink('none')">লিংক নেই<br><small style="color:var(--mute)">বেশি রিচ</small></button>
+          <button type="button" data-link="comment" onclick="pickLink('comment')">১ম কমেন্টে<br><small style="color:var(--mute)">সেফ রিচ</small></button>
+          <button type="button" data-link="caption" onclick="pickLink('caption')">ক্যাপশনে<br><small style="color:var(--mute)">সাধারণ</small></button>
+        </div>
+      </label>
+
       <div class="btn-row">
         <label class="field">
           <span>দিনে সর্বোচ্চ পোস্ট</span>
@@ -892,6 +901,7 @@ async function loadConfig(){
   document.getElementById('cfgTag').value = c.card_tag || '';
   document.getElementById('cfgHash').value = c.hashtags || '';
   document.getElementById('tglDesc').classList.toggle('on', c.include_description !== false);
+  pickLink(c.link_placement || 'none', true);
   document.getElementById('cfgMaxDay').value = c.max_posts_per_day ?? 12;
   document.getElementById('cfgMaxRun').value = c.max_cards_per_run ?? 3;
   renderSwatches();
@@ -927,6 +937,12 @@ function toggleDesc(el){
   const on = !(S.cfg.include_description !== false);
   S.cfg.include_description = on;
   el.classList.toggle('on', on);
+}
+
+function pickLink(val, silent){
+  if (S.cfg) S.cfg.link_placement = val;
+  document.querySelectorAll('[data-link]').forEach(b=>b.classList.toggle('active', b.dataset.link === val));
+  if (!silent) toast('লিংক সেটিং আপডেট হয়েছে — সেভ করতে ভুলবেন না');
 }
 
 function toggleSource(id, el){
