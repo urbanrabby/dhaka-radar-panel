@@ -1496,16 +1496,47 @@ function renderFeed(){
   }).join('');
 }
 
+async function tryUploadThumbToCards(imgUrl){
+  if (!imgUrl || imgUrl.includes('lh3.googleusercontent.com')) return '';
+  try {
+    const res = await fetch(imgUrl, { mode:'cors' });
+    if (!res.ok) return '';
+    const blob = await res.blob();
+    if (!blob.type.startsWith('image/') || blob.size < 2000) return '';
+    const b64 = await new Promise((ok, no) => {
+      const r = new FileReader();
+      r.onload = () => ok(String(r.result).split(',')[1]);
+      r.onerror = no;
+      r.readAsDataURL(blob);
+    });
+    const fname = `picked-${Date.now()}.jpg`;
+    await api(`/contents/cards/${fname}`, {
+      method: 'PUT',
+      body: JSON.stringify({ message:`Picked thumb ${fname}`, content:b64, branch:'cards' })
+    });
+    return fname;
+  } catch { return ''; }
+}
+
 async function makeCardFromFeed(idx, btn, link){
   if (!link) return;
   btn.disabled = true; btn.textContent = '⏳ তৈরি হচ্ছে...';
   try {
+    const it = FEED_ITEMS.find(x => x.link === link);
+    let image_file = '';
+    if (it && it.image) {
+      btn.textContent = '📤 ছবি যাচ্ছে...';
+      image_file = await tryUploadThumbToCards(it.image);
+    }
+    const inputs = { news_link: link };
+    if (image_file) inputs.image_file = image_file;
     await api('/actions/workflows/make-card.yml/dispatches', {
       method: 'POST',
-      body: JSON.stringify({ ref:'main', inputs:{ news_link: link } })
+      body: JSON.stringify({ ref:'main', inputs })
     });
     FEED_SENT.add(link);
-    toast('🚀 কার্ড তৈরি শুরু হয়েছে! ~৪০ সেকেন্ডে অনুমোদন ও Telegram-এ আসবে।', 3800);
+    btn.textContent = '⏳ তৈরি হচ্ছে...';
+    toast(image_file ? '🚀 আসল ছবিসহ কার্ড তৈরি শুরু হয়েছে!' : '🚀 কার্ড তৈরি শুরু হয়েছে! ~৪০ সেকেন্ডে অনুমোদন ও Telegram-এ আসবে।', 3800);
     setTimeout(loadRuns, 3000);
   } catch (e) {
     btn.disabled = false; btn.textContent = '⚡ কার্ড বানান';
