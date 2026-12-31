@@ -1,4 +1,4 @@
-const CACHE = 'dhaka-radar-v5';
+const CACHE = 'dhaka-radar-v6';
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html', './manifest.json', './icon.svg'])));
   self.skipWaiting();

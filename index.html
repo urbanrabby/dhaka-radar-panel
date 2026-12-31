@@ -338,6 +338,10 @@ nav.bottom .badge{
         <button class="btn ghost" onclick="triggerWorkflow('check-setup.yml','Facebook টোকেন পরীক্ষা চলছে!')">🔌 টোকেন<br>পরীক্ষা</button>
         <button class="btn ghost" onclick="triggerWorkflow('check-feeds.yml','নিউজ সাইট পরীক্ষা চলছে!')">📡 ফিড<br>পরীক্ষা</button>
       </div>
+      <div class="btn-row" style="margin-top:8px">
+        <button class="btn ghost" onclick="triggerWorkflow('telegram.yml','Telegram টেস্ট পাঠানো হচ্ছে!',{action:'test'})">📲 Telegram টেস্ট</button>
+        <button class="btn ghost" onclick="triggerWorkflow('telegram.yml','Telegram সিঙ্ক চলছে!',{action:'poll'})">🔄 Telegram সিঙ্ক</button>
+      </div>
     </div>
 
     <div class="box">
@@ -442,6 +446,30 @@ nav.bottom .badge{
         <div class="src-info"><b>#️⃣ অটো টপিক হ্যাশট্যাগ</b><small>টপিক অনুযায়ী সেরা ৫–৬টি হ্যাশট্যাগ নিজেই বসাবে</small></div>
         <button type="button" class="toggle on" id="tglTag" onclick="toggleBool('smart_hashtags',this)"></button>
       </div>
+      <div class="src-item">
+        <div class="src-info"><b>🤖 Gemini AI ক্যাপশন রিরাইট</b><small>GEMINI_API_KEY থাকলে নিজের ভাষায় ক্যাপশন লিখবে</small></div>
+        <button type="button" class="toggle on" id="tglAI" onclick="toggleBool('ai_caption',this)"></button>
+      </div>
+      <div class="src-item">
+        <div class="src-info"><b>✨ AI শিরোনাম রিরাইট (কার্ড)</b><small>কার্ডের শিরোনামও কপিরাইট-সেফ করে রিরাইট করবে</small></div>
+        <button type="button" class="toggle on" id="tglAIHead" onclick="toggleBool('ai_rewrite_headline',this)"></button>
+      </div>
+      <div class="src-item" style="margin-bottom:12px">
+        <div class="src-info"><b>🛡️ সেনসিটিভ নিউজ সেফটি গার্ড</b><small>auto মোডেও স্পর্শকাতর খবর অনুমোদনের জন্য আটকে রাখবে</small></div>
+        <button type="button" class="toggle on" id="tglSafe" onclick="toggleBool('safety_guard',this)"></button>
+      </div>
+      <label class="field">
+        <span>🇧🇩 খবরের ভাষা ফিল্টার</span>
+        <div class="seg">
+          <button type="button" data-lang="bn" onclick="pickLang('bn')">শুধু বাংলা</button>
+          <button type="button" data-lang="all" onclick="pickLang('all')">বাংলা + ইংরেজি</button>
+          <button type="button" data-lang="en" onclick="pickLang('en')">শুধু ইংরেজি</button>
+        </div>
+      </label>
+      <label class="field">
+        <span>🚫 সম্পূর্ণ ব্লক শব্দ (কমা দিয়ে লিখুন)</span>
+        <input type="text" id="cfgBlocked" placeholder="যেমন: রাশিফল, বিজ্ঞাপন, টেন্ডার">
+      </label>
       <div class="btn-row">
         <label class="field">
           <span>দুই পোস্টের মাঝে বিরতি (মিনিট)</span>
@@ -497,6 +525,8 @@ nav.bottom .badge{
       <h2>ℹ️ জরুরি টিপস</h2>
       <p>• পোস্ট শুধু আপনি দেখতে পেলে Meta App-কে <b>Live</b> মোডে দিন।</p>
       <p>• টোকেন মেয়াদোত্তীর্ণ হলে (<code>error 190</code>) নতুন Page Token বানিয়ে GitHub Secrets-এ <code>FB_PAGE_TOKEN</code> আপডেট করুন।</p>
+      <p>• <b>AI রিরাইট (ফ্রি):</b> GitHub Secrets-এ <code>GEMINI_API_KEY</code> বসালেই চালু হবে।</p>
+      <p>• <b>Telegram বট (ফ্রি):</b> GitHub Secrets-এ <code>TELEGRAM_BOT_TOKEN</code> ও <code>TELEGRAM_CHAT_ID</code> বসালেই কার্ড ছবিসহ ফোনে যাবে।</p>
     </div>
   </section>
 </main>
@@ -754,15 +784,19 @@ async function loadIssues(){
     const cap = capMatch ? capMatch[1].trim() : '';
     const dt = new Date(it.created_at).toLocaleString('bn-BD',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
     const hasApprove = (it.labels||[]).some(l=>l.name==='approve');
+    const isSafety = (it.labels||[]).some(l=>l.name==='safety-review') || body.includes('সেফটি রিভিউ');
+    const isAI = body.includes('AI রিরাইট');
     return `
-      <article class="news-card" id="issue-${it.number}">
+      <article class="news-card" id="issue-${it.number}" ${isSafety?'style="border-color:#d97706"':''}>
         <div class="news-img-wrap" id="imgwrap-${it.number}" data-fname="${esc(fname)}">
           <div class="news-img-loading">🖼️ ছবি লোড হচ্ছে...</div>
         </div>
         <div class="news-body">
-          <h3 class="news-title">${esc(it.title.replace(/^\[অনুমোদন\]\s*/,''))}</h3>
+          <h3 class="news-title">${esc(it.title.replace(/^\[(অনুমোদন|সেফটি রিভিউ)\]\s*/,''))}</h3>
           <div class="news-meta">
             <span class="pill gold">#${it.number}</span>
+            ${isSafety ? `<span class="pill warn">⚠️ সেফটি রিভিউ</span>` : ''}
+            ${isAI ? `<span class="pill ok">✨ AI রিরাইট</span>` : ''}
             ${vscore ? `<span class="pill warn">🔥 ${esc(vscore)}</span>` : ''}
             ${source ? `<span>📰 ${esc(source)}</span>` : ''}
             <span>🕒 ${esc(dt)}</span>
@@ -919,11 +953,13 @@ async function setBotEnabled(enable){
   }
 }
 
-async function triggerWorkflow(file, msg){
+async function triggerWorkflow(file, msg, inputs){
   try {
+    const body = { ref:'main' };
+    if (inputs) body.inputs = inputs;
     await api(`/actions/workflows/${file}/dispatches`, {
       method: 'POST',
-      body: JSON.stringify({ref:'main'})
+      body: JSON.stringify(body)
     });
     toast('🚀 ' + msg, 3200);
     setTimeout(loadRuns, 3000);
@@ -972,6 +1008,11 @@ async function loadConfig(){
   document.getElementById('tglLow').classList.toggle('on', c.skip_low_value !== false);
   document.getElementById('tglCap').classList.toggle('on', c.smart_caption !== false);
   document.getElementById('tglTag').classList.toggle('on', c.smart_hashtags !== false);
+  document.getElementById('tglAI').classList.toggle('on', c.ai_caption !== false);
+  document.getElementById('tglAIHead').classList.toggle('on', c.ai_rewrite_headline !== false);
+  document.getElementById('tglSafe').classList.toggle('on', c.safety_guard !== false);
+  pickLang(c.language_mode || 'bn', true);
+  document.getElementById('cfgBlocked').value = Array.isArray(c.blocked_words) ? c.blocked_words.join(', ') : (c.blocked_words || '');
   document.getElementById('cfgGap').value = c.min_post_gap_minutes ?? 90;
   document.getElementById('cfgAutoRun').value = c.max_auto_per_run ?? 1;
   renderSwatches();
@@ -1000,6 +1041,12 @@ function renderSources(){
       <button type="button" class="toggle ${on?'on':''}" aria-label="${esc(src.name)}" onclick="toggleSource('${esc(src.id)}',this)"></button>
     </div>`;
   }).join('');
+}
+
+function pickLang(val, silent){
+  if (S.cfg) S.cfg.language_mode = val;
+  document.querySelectorAll('[data-lang]').forEach(b=>b.classList.toggle('active', b.dataset.lang === val));
+  if (!silent) toast('ভাষা সেটিং আপডেট হয়েছে — সেভ করতে ভুলবেন না');
 }
 
 function toggleBool(key, el){
@@ -1042,6 +1089,7 @@ async function saveConfig(){
   S.cfg.max_cards_per_run = Math.max(1, +document.getElementById('cfgMaxRun').value || 3);
   S.cfg.min_post_gap_minutes = Math.max(15, +document.getElementById('cfgGap').value || 90);
   S.cfg.max_auto_per_run = Math.max(1, +document.getElementById('cfgAutoRun').value || 1);
+  S.cfg.blocked_words = document.getElementById('cfgBlocked').value.split(',').map(s=>s.trim()).filter(Boolean);
   try {
     const res = await api('/contents/bot/config.json', {
       method: 'PUT',
