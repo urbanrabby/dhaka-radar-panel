@@ -607,7 +607,7 @@ async function refreshAll(){
 async function loadIssues(){
   const list = document.getElementById('issueList');
   const items = await api('/issues?state=open&per_page=30');
-  S.issues = (items || []).filter(i => !i.pull_request);
+  S.issues = (items || []).filter(i => !i.pull_request && !(i.labels||[]).some(l=>l.name==='reject'));
   const badge = document.getElementById('pendingBadge');
   badge.textContent = S.issues.length;
   badge.classList.toggle('hide', S.issues.length === 0);
@@ -692,8 +692,26 @@ async function reviewIssue(num, label){
       method: 'POST',
       body: JSON.stringify({labels:[label]})
     });
-    toast(label === 'approve' ? `✅ #${num} অনুমোদন হয়েছে — ১ মিনিটে পেজে পোস্ট হবে!` : `🗑️ #${num} বাতিল করা হয়েছে`);
-    setTimeout(()=>{ if (card && label === 'reject') card.remove(); loadIssues(); }, 900);
+    if (label === 'reject') {
+      await api(`/issues/${num}`, {
+        method: 'PATCH',
+        body: JSON.stringify({state:'closed'})
+      });
+      S.issues = S.issues.filter(i => i.number !== num);
+      if (card) card.remove();
+      const badge = document.getElementById('pendingBadge');
+      badge.textContent = S.issues.length;
+      badge.classList.toggle('hide', S.issues.length === 0);
+      document.getElementById('stPending').textContent = `${S.issues.length} টি`;
+      if (!S.issues.length) loadIssues();
+      toast(`🗑️ #${num} স্থায়ীভাবে বাদ দেওয়া হয়েছে`);
+    } else {
+      toast(`✅ #${num} অনুমোদন হয়েছে — ১ মিনিটে পেজে পোস্ট হবে!`);
+      const meta = card && card.querySelector('.news-meta');
+      if (meta && !meta.querySelector('.pill.ok')) {
+        meta.insertAdjacentHTML('beforeend', `<span class="pill ok">পোস্ট হচ্ছে...</span>`);
+      }
+    }
   } catch (e) {
     toast('❌ ' + e.message, 3500);
     if (card) card.querySelectorAll('button').forEach(b=>b.disabled=false);
