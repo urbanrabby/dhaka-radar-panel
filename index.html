@@ -200,6 +200,9 @@ nav.bottom{
   padding:6px 12px;border-radius:9px;font-size:.82rem;font-weight:700;
   background:var(--maroon);border:1px solid var(--red);color:#fff;
 }
+.feed-btn.del{
+  background:rgba(255,23,68,.16);border-color:rgba(255,23,68,.45);color:#fda4af;
+}
 .feed-btn:disabled{opacity:.5;cursor:not-allowed}
 nav.bottom button{
   display:flex;flex-direction:column;align-items:center;gap:2px;
@@ -319,6 +322,7 @@ nav.bottom .badge{
         <select id="feedFilter" onchange="renderFeed()"><option value="">সব সাইট</option></select>
         <input type="text" id="feedSearch" placeholder="খবর খুঁজুন..." oninput="renderFeed()">
       </div>
+      <button type="button" class="btn red" style="margin-top:10px;padding:8px 12px;font-size:.84rem" onclick="clearAllFeed()">🧹 সব খবর ক্লিয়ার করুন</button>
     </div>
     <div id="feedList"><p style="text-align:center;color:var(--mute)">লোড হচ্ছে...</p></div>
   </section>
@@ -1428,22 +1432,24 @@ async function applyRecard(){
 
 /* All Pushed News Feed (data/local_feed.json) */
 let FEED_ITEMS = [];
+let FEED_SHA = null;
+let FEED_UPDATED = '';
 let FEED_SENT = new Set();
 
 async function loadLocalFeed(){
   const box = document.getElementById('feedList');
   try {
+    const meta = await api('/contents/data/local_feed.json?ref=main');
+    FEED_SHA = meta.sha;
     const raw = await api('/contents/data/local_feed.json?ref=main', { accept:'application/vnd.github.raw', raw:true });
     const data = await raw.json();
     FEED_ITEMS = (data && data.items) || [];
-    const upd = data && data.updated_at
-      ? 'সর্বশেষ আপডেট: ' + new Date(data.updated_at).toLocaleString('bn-BD',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
+    FEED_UPDATED = (data && data.updated_at) || '';
+    const upd = FEED_UPDATED
+      ? 'সর্বশেষ আপডেট: ' + new Date(FEED_UPDATED).toLocaleString('bn-BD',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
       : 'এখনো লোকাল স্ক্র্যাপার চালানো হয়নি';
-    document.getElementById('feedMeta').textContent = `${upd} · যেটি পছন্দ হবে সেটিতেই "⚡ কার্ড বানান" চাপুন!`;
-    document.getElementById('feedCount').textContent = `${FEED_ITEMS.length} টি`;
-    const fb = document.getElementById('feedBadge');
-    fb.textContent = FEED_ITEMS.length > 99 ? '99+' : FEED_ITEMS.length;
-    fb.classList.toggle('hide', FEED_ITEMS.length === 0);
+    document.getElementById('feedMeta').textContent = `${upd} · যেটি পছন্দ হবে "⚡ কার্ড বানান" অথবা "🗑️ বাদ" চাপুন!`;
+    _updateFeedCounts();
 
     // Source filter dropdown
     const sel = document.getElementById('feedFilter');
@@ -1454,6 +1460,60 @@ async function loadLocalFeed(){
     renderFeed();
   } catch (e) {
     box.innerHTML = `<div class="box empty"><div class="big">📭</div><b>কোনো লোকাল খবর পাওয়া যায়নি</b><p>${esc(e.message)}</p></div>`;
+  }
+}
+
+function _updateFeedCounts(){
+  document.getElementById('feedCount').textContent = `${FEED_ITEMS.length} টি`;
+  const fb = document.getElementById('feedBadge');
+  fb.textContent = FEED_ITEMS.length > 99 ? '99+' : FEED_ITEMS.length;
+  fb.classList.toggle('hide', FEED_ITEMS.length === 0);
+}
+
+async function _persistLocalFeed(commitMsg){
+  const payload = { updated_at: FEED_UPDATED || new Date().toISOString(), items: FEED_ITEMS };
+  const body = {
+    message: commitMsg,
+    content: b64EncodeUtf8(JSON.stringify(payload, null, 2)),
+    branch: 'main'
+  };
+  if (FEED_SHA) body.sha = FEED_SHA;
+  const res = await api('/contents/data/local_feed.json', { method:'PUT', body: JSON.stringify(body) });
+  FEED_SHA = res.content.sha;
+}
+
+async function deleteFeedItem(btn, link){
+  if (!link) return;
+  btn.disabled = true; btn.textContent = 'মুছছে...';
+  const prev = FEED_ITEMS;
+  FEED_ITEMS = FEED_ITEMS.filter(it => it.link !== link);
+  try {
+    await _persistLocalFeed('Remove rejected item from local_feed.json');
+    _updateFeedCounts();
+    renderFeed();
+    toast('🗑️ খবরটি তালিকা ও GitHub থেকে বাদ দেওয়া হয়েছে!');
+  } catch (e) {
+    FEED_ITEMS = prev;
+    btn.disabled = false; btn.textContent = '🗑️ বাদ';
+    toast('❌ মুছতে পারেনি: ' + e.message, 3500);
+    await loadLocalFeed();
+  }
+}
+
+async function clearAllFeed(){
+  if (!FEED_ITEMS.length) return toast('তালিকা আগেই খালি আছে');
+  if (!confirm(`সব ${FEED_ITEMS.length}টি খবর মুছে তালিকা খালি করবেন?`)) return;
+  const prev = FEED_ITEMS;
+  FEED_ITEMS = [];
+  try {
+    await _persistLocalFeed('Clear local_feed.json via Dhaka Radar Panel');
+    _updateFeedCounts();
+    renderFeed();
+    toast('🧹 সব খবর মুছে ফেলা হয়েছে!');
+  } catch (e) {
+    FEED_ITEMS = prev;
+    toast('❌ ' + e.message, 3500);
+    await loadLocalFeed();
   }
 }
 
@@ -1489,6 +1549,7 @@ function renderFeed(){
           </div>
           <div class="feed-actions">
             <button type="button" class="feed-btn" ${sent?'disabled':''} onclick="makeCardFromFeed(${idx}, this, ${JSON.stringify(it.link).replace(/"/g,'&quot;')})">${sent?'⏳ তৈরি হচ্ছে...':'⚡ কার্ড বানান'}</button>
+            <button type="button" class="feed-btn del" onclick="deleteFeedItem(this, ${JSON.stringify(it.link).replace(/"/g,'&quot;')})">🗑️ বাদ</button>
             <a href="${esc(it.link)}" target="_blank" rel="noopener" style="font-size:.82rem">মূল খবর ↗</a>
           </div>
         </div>
