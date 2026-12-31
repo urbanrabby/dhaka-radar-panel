@@ -741,6 +741,7 @@ function toast(msg, ms=2600){
 async function api(path, opts={}){
   const res = await fetch(`https://api.github.com/repos/${S.repo}${path}`, {
     ...opts,
+    cache: 'no-store',
     headers: {
       'Authorization': 'Bearer ' + S.token,
       'Accept': opts.accept || 'application/vnd.github+json',
@@ -855,7 +856,7 @@ async function refreshAll(){
   document.getElementById('subStatus').textContent = 'আপডেট হচ্ছে...';
   try {
     await Promise.all([loadIssues(), loadLocalFeed(), loadStatus(), loadConfig(), loadLogo(), loadRuns()]);
-    document.getElementById('subStatus').textContent = (S.mode === 'auto' ? 'অটো মোড চালু' : 'অনুমোদন মোড চালু') + ' · v13';
+    document.getElementById('subStatus').textContent = (S.mode === 'auto' ? 'অটো মোড চালু' : 'অনুমোদন মোড চালু') + ' · v14';
   } catch (e) {
     toast('⚠️ ' + e.message, 3500);
     document.getElementById('subStatus').textContent = 'রিফ্রেশ ব্যর্থ';
@@ -1223,7 +1224,7 @@ async function loadRuns(){
 
 /* Settings (bot/config.json) */
 async function loadConfig(){
-  const f = await api('/contents/bot/config.json?ref=main');
+  const f = await api(`/contents/bot/config.json?ref=main&t=${Date.now()}`);
   S.cfgSha = f.sha;
   S.cfg = JSON.parse(b64DecodeUtf8(f.content));
   const c = S.cfg;
@@ -1572,9 +1573,9 @@ let FEED_VISIBLE = [];
 async function loadLocalFeed(){
   const box = document.getElementById('feedList');
   try {
-    const meta = await api('/contents/data/local_feed.json?ref=main');
-    FEED_SHA = meta.sha;
-    const raw = await api('/contents/data/local_feed.json?ref=main', { accept:'application/vnd.github.raw', raw:true });
+    const meta = await api(`/contents/data/local_feed.json?ref=main&t=${Date.now()}`);
+    FEED_SHA = meta && meta.sha ? meta.sha : null;
+    const raw = await api(`/contents/data/local_feed.json?ref=main&t=${Date.now()}`, { accept:'application/vnd.github.raw', raw:true });
     const data = await raw.json();
     FEED_ITEMS = (data && data.items) || [];
     FEED_UPDATED = (data && data.updated_at) || '';
@@ -1604,13 +1605,17 @@ function _updateFeedCounts(){
 }
 
 async function _persistLocalFeed(commitMsg){
+  // সবসময় GitHub থেকে তাজা sha নেওয়া (ক্যাশ ছাড়া), ফলে "sha wasn't supplied" বা 409 হবে না
+  const meta = await api(`/contents/data/local_feed.json?ref=main&t=${Date.now()}`);
+  FEED_SHA = (meta && meta.sha) ? meta.sha : FEED_SHA;
+  if (!FEED_SHA) throw new Error('local_feed.json-এর sha পাওয়া যায়নি');
   const payload = { updated_at: FEED_UPDATED || new Date().toISOString(), items: FEED_ITEMS };
   const body = {
     message: commitMsg,
     content: b64EncodeUtf8(JSON.stringify(payload, null, 2)),
+    sha: FEED_SHA,
     branch: 'main'
   };
-  if (FEED_SHA) body.sha = FEED_SHA;
   const res = await api('/contents/data/local_feed.json', { method:'PUT', body: JSON.stringify(body) });
   FEED_SHA = res.content.sha;
 }
