@@ -1,4 +1,4 @@
-const CACHE = 'dhaka-radar-v10';
+const CACHE = 'dhaka-radar-v11';
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html', './manifest.json', './icon.svg'])));
   self.skipWaiting();
@@ -8,6 +8,15 @@ self.addEventListener('activate', e => {
   self.clients.claim();
 });
 self.addEventListener('fetch', e => {
-  if (e.request.url.includes('api.github.com')) return;
-  e.respondWith(caches.match(e.request).then(r => r || fetch(e.request)));
+  if (e.request.url.includes('api.github.com') || e.request.method !== 'GET') return;
+  // Network-first: সবসময় নতুন আপডেট দেখাবে, শুধু অফলাইনে ক্যাশ ব্যবহার করবে
+  e.respondWith(
+    fetch(e.request).then(res => {
+      if (res && res.ok) {
+        const copy = res.clone();
+        caches.open(CACHE).then(c => c.put(e.request, copy)).catch(() => {});
+      }
+      return res;
+    }).catch(() => caches.match(e.request))
+  );
 });
