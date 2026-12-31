@@ -1,0 +1,928 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#7f0000">
+<title>Dhaka Radar — কন্ট্রোল প্যানেল</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap">
+<style>
+:root{
+  --bg:#0e0b0c;
+  --surface:#181214;
+  --surface2:#22191c;
+  --line:#36272b;
+  --fg:#f7f2f3;
+  --mute:#b2a0a5;
+  --red:#ff1744;
+  --maroon:#7f0000;
+  --gold:#ffe45c;
+  --green:#22c55e;
+  --warn:#f59e0b;
+  --radius:16px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--fg);font-family:"Hind Siliguri",system-ui,sans-serif;min-height:100vh}
+a{color:var(--gold);text-decoration:none}
+button,input,select,textarea{font:inherit;color:var(--fg)}
+button{cursor:pointer;border:0;background:none}
+button:disabled{opacity:.5;cursor:not-allowed}
+
+/* Header */
+header{
+  position:sticky;top:0;z-index:20;
+  background:linear-gradient(180deg,rgba(127,0,0,.96),rgba(24,18,20,.96));
+  backdrop-filter:blur(10px);
+  border-bottom:2px solid var(--gold);
+  padding:12px 16px;
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+}
+.brand{display:flex;align-items:center;gap:10px}
+.brand img{width:38px;height:38px;border-radius:10px;border:1px solid rgba(255,228,92,.4)}
+.brand h1{font-size:1.12rem;margin:0;line-height:1.15;font-weight:700}
+.brand small{color:var(--gold);font-size:.76rem;display:block}
+.hbtn{
+  background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.18);
+  padding:7px 12px;border-radius:10px;font-size:.86rem;font-weight:600;
+  display:inline-flex;align-items:center;gap:6px;white-space:nowrap;
+}
+.hbtn:active{transform:scale(.96)}
+
+/* Container */
+main{max-width:760px;margin:0 auto;padding:16px 14px 96px}
+
+/* Cards & Boxes */
+.box{
+  background:var(--surface);border:1px solid var(--line);
+  border-radius:var(--radius);padding:16px;margin-bottom:14px;
+}
+.box h2{font-size:1.05rem;margin:0 0 10px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.box p{margin:0 0 10px;color:var(--mute);font-size:.92rem;line-height:1.5}
+.pill{
+  display:inline-flex;align-items:center;gap:4px;
+  padding:3px 10px;border-radius:99px;font-size:.78rem;font-weight:700;
+  background:var(--surface2);border:1px solid var(--line);color:var(--fg);
+}
+.pill.ok{background:rgba(34,197,94,.16);border-color:rgba(34,197,94,.5);color:#86efac}
+.pill.bad{background:rgba(255,23,68,.18);border-color:rgba(255,23,68,.55);color:#fda4af}
+.pill.warn{background:rgba(245,158,11,.16);border-color:rgba(245,158,11,.5);color:#fcd34d}
+.pill.gold{background:rgba(255,228,92,.14);border-color:rgba(255,228,92,.5);color:var(--gold)}
+
+/* Buttons */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  padding:11px 16px;border-radius:12px;font-weight:700;font-size:.95rem;
+  border:1px solid transparent;transition:transform .1s,filter .15s;width:100%;
+}
+.btn:active{transform:scale(.97)}
+.btn.red{background:var(--red);color:#fff}
+.btn.maroon{background:var(--maroon);border-color:var(--red);color:#fff}
+.btn.green{background:#16a34a;color:#fff}
+.btn.ghost{background:var(--surface2);border-color:var(--line);color:var(--fg)}
+.btn.gold{background:var(--gold);color:#1a0d0e}
+.btn-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn-row-3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+
+/* Inputs */
+label.field{display:block;margin-bottom:12px}
+label.field>span{display:block;font-size:.86rem;font-weight:600;margin-bottom:5px;color:#eadcdf}
+input[type=text],input[type=password],input[type=number],select,textarea{
+  width:100%;background:var(--bg);border:1px solid var(--line);border-radius:11px;
+  padding:10px 12px;font-size:.95rem;outline:none;
+}
+input:focus,select:focus,textarea:focus{border-color:var(--gold)}
+
+/* Issue preview card */
+.news-card{
+  background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+  overflow:hidden;margin-bottom:16px;
+}
+.news-img-wrap{
+  background:#080607;display:flex;align-items:center;justify-content:center;
+  min-height:220px;position:relative;border-bottom:2px solid var(--gold);
+}
+.news-img-wrap img{width:100%;display:block;max-height:540px;object-fit:contain}
+.news-img-loading{color:var(--mute);font-size:.9rem;padding:40px 16px;text-align:center}
+.news-body{padding:14px}
+.news-title{font-size:1.08rem;font-weight:700;margin:0 0 8px;line-height:1.38}
+.news-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:10px;font-size:.84rem;color:var(--mute)}
+.news-cap{
+  background:var(--bg);border:1px solid var(--line);border-radius:10px;
+  padding:10px 12px;font-size:.84rem;white-space:pre-wrap;color:#dfd0d4;
+  max-height:130px;overflow:auto;margin-bottom:12px;line-height:1.45;
+}
+
+/* Ratio / Mode Selector Pills */
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.seg.two{grid-template-columns:1fr 1fr}
+.seg button{
+  padding:10px 8px;border-radius:11px;background:var(--surface2);
+  border:1.5px solid var(--line);font-weight:600;font-size:.86rem;line-height:1.25;
+}
+.seg button.active{
+  background:rgba(127,0,0,.6);border-color:var(--gold);color:var(--gold);
+}
+
+/* Color Swatches */
+.swatches{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:12px}
+.swatch{
+  display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:11px;
+  background:var(--surface2);border:1.5px solid var(--line);font-weight:600;font-size:.86rem;text-align:left;
+}
+.swatch.active{border-color:var(--gold);background:rgba(255,228,92,.08)}
+.sw-dot{
+  width:28px;height:28px;border-radius:8px;flex-shrink:0;border:1px solid rgba(255,255,255,.25);
+}
+
+/* Switch toggle for sources */
+.src-item{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:10px 0;border-bottom:1px solid rgba(255,255,255,.06);
+}
+.src-item:last-child{border-bottom:0}
+.src-info b{display:block;font-size:.94rem}
+.src-info small{color:var(--mute);font-size:.78rem}
+.toggle{
+  position:relative;width:46px;height:26px;border-radius:99px;
+  background:#3b2d31;flex-shrink:0;transition:background .15s;
+}
+.toggle::after{
+  content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;
+  background:#fff;transition:transform .15s;
+}
+.toggle.on{background:#16a34a}
+.toggle.on::after{transform:translateX(20px)}
+
+/* Run list */
+.run-item{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:10px 0;border-bottom:1px solid rgba(255,255,255,.06);font-size:.9rem;
+}
+.run-item:last-child{border-bottom:0}
+.run-item small{color:var(--mute);display:block;font-size:.78rem}
+
+/* Status grid */
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.stat{
+  background:var(--surface2);border:1px solid var(--line);border-radius:14px;padding:12px;
+}
+.stat small{color:var(--mute);font-size:.78rem;display:block;margin-bottom:4px}
+.stat b{font-size:1.08rem;display:block}
+
+/* Bottom nav */
+nav.bottom{
+  position:fixed;bottom:0;left:0;right:0;z-index:20;
+  background:rgba(20,14,16,.96);backdrop-filter:blur(12px);
+  border-top:1px solid var(--line);
+  display:grid;grid-template-columns:repeat(4,1fr);
+  padding:6px 4px max(8px,env(safe-area-inset-bottom));
+}
+nav.bottom button{
+  display:flex;flex-direction:column;align-items:center;gap:2px;
+  padding:6px 4px;border-radius:10px;color:var(--mute);font-size:.74rem;font-weight:600;
+  position:relative;
+}
+nav.bottom button .ico{font-size:1.25rem;line-height:1}
+nav.bottom button.active{color:var(--gold);background:rgba(127,0,0,.35)}
+nav.bottom .badge{
+  position:absolute;top:2px;right:calc(50% - 22px);
+  background:var(--red);color:#fff;font-size:.66rem;font-weight:700;
+  min-width:17px;height:17px;border-radius:99px;padding:0 5px;
+  display:inline-flex;align-items:center;justify-content:center;
+}
+
+/* Toast */
+#toast{
+  position:fixed;left:50%;bottom:84px;transform:translateX(-50%) translateY(20px);
+  background:#1f1517;border:1px solid var(--gold);color:#fff;
+  padding:10px 18px;border-radius:99px;font-size:.88rem;font-weight:600;
+  opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:50;
+  max-width:92vw;text-align:center;box-shadow:0 8px 28px rgba(0,0,0,.6);
+}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* Setup screen */
+.steps{margin:10px 0 14px;padding-left:20px;color:#dfd0d4;font-size:.88rem;line-height:1.65}
+.steps code{background:var(--surface2);padding:1px 6px;border-radius:6px;color:var(--gold);font-size:.82rem}
+.empty{text-align:center;padding:34px 16px;color:var(--mute)}
+.empty .big{font-size:2.4rem;margin-bottom:6px}
+.hide{display:none!important}
+.logo-prev{max-height:70px;border-radius:8px;background:#fff;padding:6px;margin-bottom:8px;display:block}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <img src="./icon.svg" alt="Dhaka Radar">
+    <div>
+      <h1>Dhaka Radar</h1>
+      <small id="subStatus">কন্ট্রোল প্যানেল</small>
+    </div>
+  </div>
+  <button class="hbtn hide" id="btnRefresh" onclick="refreshAll()">↻ রিফ্রেশ</button>
+</header>
+
+<main>
+  <!-- SETUP / LOGIN SCREEN -->
+  <section id="viewSetup" class="hide">
+    <div class="box" style="border-color:var(--gold)">
+      <h2>🔐 ১ বারের জন্য GitHub কানেক্ট করুন</h2>
+      <p>এই অ্যাপটি সরাসরি আপনার ব্রাউজার থেকেই <b>urbanrabby/news-card-bot</b> রিপো কন্ট্রোল করে। কোনো সার্ভারে আপনার তথ্য বা টোকেন যায় না।</p>
+      <ol class="steps">
+        <li>এখানে চাপুন: <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub Token তৈরি করুন ↗</a></li>
+        <li><b>Token name:</b> যেকোনো নাম (যেমন <code>Dhaka Radar Panel</code>)</li>
+        <li><b>Repository access:</b> <code>Only select repositories</code> → <code>news-card-bot</code> বেছে নিন</li>
+        <li><b>Permissions → Repository permissions:</b> এই ৪টি <code>Read and write</code> দিন:<br>
+          <code>Actions</code> · <code>Contents</code> · <code>Issues</code> · <code>Variables</code></li>
+        <li>নিচের <b>Generate token</b> চেপে টোকেনটি কপি করে এখানে পেস্ট করুন *(এখানে চ্যাটে দেবেন না)*।</li>
+      </ol>
+      <label class="field">
+        <span>GitHub রিপো (owner/repo)</span>
+        <input type="text" id="inRepo" value="urbanrabby/news-card-bot">
+      </label>
+      <label class="field">
+        <span>GitHub Fine-grained Token</span>
+        <input type="password" id="inToken" placeholder="github_pat_...">
+      </label>
+      <button class="btn red" id="btnConnect" onclick="connect()">🚀 কানেক্ট করুন</button>
+    </div>
+  </section>
+
+  <!-- TAB 1: PENDING APPROVALS -->
+  <section id="viewApprove" class="hide">
+    <div class="btn-row" style="margin-bottom:14px">
+      <button class="btn maroon" onclick="triggerWorkflow('run.yml','নতুন কার্ড বানানো শুরু হয়েছে!')">⚡ এখনই কার্ড বানান</button>
+      <button class="btn ghost" onclick="loadIssues()">↻ তালিকা রিফ্রেশ</button>
+    </div>
+    <div id="issueList"></div>
+  </section>
+
+  <!-- TAB 2: CONTROL -->
+  <section id="viewControl" class="hide">
+    <div class="stat-grid">
+      <div class="stat">
+        <small>অটো শিডিউল অবস্থা</small>
+        <b id="stBot">—</b>
+      </div>
+      <div class="stat">
+        <small>পোস্ট মোড</small>
+        <b id="stMode">—</b>
+      </div>
+      <div class="stat">
+        <small>অপেক্ষমাণ কার্ড</small>
+        <b id="stPending">—</b>
+      </div>
+      <div class="stat">
+        <small>কার্ড সাইজ</small>
+        <b id="stSize">—</b>
+      </div>
+    </div>
+
+    <div class="box">
+      <h2>🔄 পোস্ট মোড বদলান</h2>
+      <p>নতুন অবস্থায় <b>অনুমোদন মোড</b> রাখা ভালো। ১–২ সপ্তাহ দেখে চাইলে <b>অটো মোড</b> চালু করতে পারেন।</p>
+      <div class="seg two">
+        <button id="modeApprove" onclick="setMode('approve')">✅ অনুমোদন মোড<br><small style="color:var(--mute)">আমি দেখে পোস্ট দেব</small></button>
+        <button id="modeAuto" onclick="setMode('auto')">⚡ অটো মোড<br><small style="color:var(--mute)">সরাসরি পেজে যাবে</small></button>
+      </div>
+    </div>
+
+    <div class="box">
+      <h2>⏸️ বট চালু / বন্ধ</h2>
+      <p>বন্ধ রাখলে প্রতি ২ ঘণ্টায় অটো রান হবে না। পরে যেকোনো সময় ১ ট্যাপে আবার চালু করতে পারবেন।</p>
+      <div class="btn-row">
+        <button class="btn green" id="btnResume" onclick="setBotEnabled(true)">▶️ চালু করুন</button>
+        <button class="btn red" id="btnPause" onclick="setBotEnabled(false)">⏸️ বন্ধ রাখুন</button>
+      </div>
+    </div>
+
+    <div class="box">
+      <h2>🛠️ দ্রুত পরীক্ষা ও রান</h2>
+      <div class="btn-row-3">
+        <button class="btn ghost" onclick="triggerWorkflow('run.yml','নতুন কার্ড বানানো হচ্ছে!')">⚡ কার্ড<br>বানান</button>
+        <button class="btn ghost" onclick="triggerWorkflow('check-setup.yml','Facebook টোকেন পরীক্ষা চলছে!')">🔌 টোকেন<br>পরীক্ষা</button>
+        <button class="btn ghost" onclick="triggerWorkflow('check-feeds.yml','নিউজ সাইট পরীক্ষা চলছে!')">📡 ফিড<br>পরীক্ষা</button>
+      </div>
+    </div>
+
+    <div class="box">
+      <h2>🕒 সাম্প্রতিক অ্যাক্টিভিটি</h2>
+      <div id="runList"><p>লোড হচ্ছে...</p></div>
+    </div>
+  </section>
+
+  <!-- TAB 3: SETTINGS -->
+  <section id="viewSettings" class="hide">
+    <div class="box">
+      <h2>🎨 কার্ড ডিজাইন ও ব্র্যান্ড</h2>
+
+      <label class="field">
+        <span>কার্ডের সাইজ (রেশিও)</span>
+        <div class="seg">
+          <button type="button" data-size="1350" onclick="pickSize(1350)">৪:৫ ফিড<br><small style="color:var(--mute)">1080×1350</small></button>
+          <button type="button" data-size="1080" onclick="pickSize(1080)">১:১ চৌকো<br><small style="color:var(--mute)">1080×1080</small></button>
+          <button type="button" data-size="1920" onclick="pickSize(1920)">৯:১৬ স্টোরি<br><small style="color:var(--mute)">1080×1920</small></button>
+        </div>
+      </label>
+
+      <label class="field">
+        <span>রঙের প্রিসেট</span>
+        <div class="swatches" id="swatchBox"></div>
+      </label>
+
+      <div class="btn-row">
+        <label class="field">
+          <span>ডিজাইন (Layout)</span>
+          <select id="cfgLayout"></select>
+        </label>
+        <label class="field">
+          <span>ফ্রেম (Frame)</span>
+          <select id="cfgFrame"></select>
+        </label>
+      </div>
+
+      <div class="btn-row">
+        <label class="field">
+          <span>পেজের নাম (site_text)</span>
+          <input type="text" id="cfgSite" placeholder="Dhaka Radar">
+        </label>
+        <label class="field">
+          <span>ট্যাগ (card_tag)</span>
+          <input type="text" id="cfgTag" placeholder="সর্বশেষ">
+        </label>
+      </div>
+
+      <label class="field">
+        <span>হ্যাশট্যাগ (প্রতি পোস্টের শেষে)</span>
+        <input type="text" id="cfgHash" placeholder="#DhakaRadar #BangladeshNews">
+      </label>
+
+      <div class="btn-row">
+        <label class="field">
+          <span>দিনে সর্বোচ্চ পোস্ট</span>
+          <input type="number" id="cfgMaxDay" min="1" max="50">
+        </label>
+        <label class="field">
+          <span>প্রতি রানে কার্ড</span>
+          <input type="number" id="cfgMaxRun" min="1" max="10">
+        </label>
+      </div>
+
+      <button class="btn gold" id="btnSaveCfg" onclick="saveConfig()">💾 সেটিংস সেভ করুন</button>
+    </div>
+
+    <div class="box">
+      <h2>🖼️ লোগো (logo.png)</h2>
+      <p>PNG/JPG লোগো আপলোড করলে কার্ডের ওপরে বাম কোনায় লোগো বসবে।</p>
+      <img id="logoPreview" class="logo-prev hide" alt="Current logo">
+      <div class="btn-row">
+        <label class="btn ghost" style="margin:0;cursor:pointer">
+          📤 লোগো আপলোড
+          <input type="file" id="inLogo" accept="image/png,image/jpeg,image/webp" class="hide" onchange="uploadLogo(this)">
+        </label>
+        <button class="btn red" id="btnDelLogo" onclick="removeLogo()">🗑️ লোগো সরান</button>
+      </div>
+    </div>
+
+    <div class="box">
+      <h2>📰 নিউজ সাইট চালু / বন্ধ</h2>
+      <p>যে সাইট থেকে খবর নিতে চান না সেটি বন্ধ রাখুন। শেষে উপরের <b>সেটিংস সেভ করুন</b> বাটনে চাপুন।</p>
+      <div id="srcList"></div>
+      <button class="btn gold" style="margin-top:12px" onclick="saveConfig()">💾 পরিবর্তন সেভ করুন</button>
+    </div>
+  </section>
+
+  <!-- TAB 4: ACCOUNT / HELP -->
+  <section id="viewAccount" class="hide">
+    <div class="box">
+      <h2>🔐 সংযুক্ত রিপো</h2>
+      <p>রিপো: <b id="accRepo">—</b></p>
+      <p>অবস্থা: <span class="pill ok">কানেক্টেড</span></p>
+      <p style="font-size:.82rem">আপনার GitHub টোকেন শুধু এই ব্রাউজারেই লোকালি সংরক্ষিত আছে—অন্য কোথাও পাঠানো হয় না।</p>
+      <div class="btn-row" style="margin-top:12px">
+        <a class="btn ghost" id="accRepoLink" href="#" target="_blank" rel="noopener">GitHub রিপো ↗</a>
+        <button class="btn red" onclick="logout()">🚪 ডিসকানেক্ট</button>
+      </div>
+    </div>
+    <div class="box">
+      <h2>📲 ফোনে অ্যাপের মতো ইনস্টল করুন</h2>
+      <p><b>Android (Chrome):</b> উপরের ⋮ মেনু → <b>Add to Home screen / Install app</b> চাপুন।</p>
+      <p><b>iPhone (Safari):</b> নিচের Share আইকন → <b>Add to Home Screen</b> চাপুন।</p>
+    </div>
+    <div class="box">
+      <h2>ℹ️ জরুরি টিপস</h2>
+      <p>• পোস্ট শুধু আপনি দেখতে পেলে Meta App-কে <b>Live</b> মোডে দিন।</p>
+      <p>• টোকেন মেয়াদোত্তীর্ণ হলে (<code>error 190</code>) নতুন Page Token বানিয়ে GitHub Secrets-এ <code>FB_PAGE_TOKEN</code> আপডেট করুন।</p>
+    </div>
+  </section>
+</main>
+
+<nav class="bottom hide" id="bottomNav">
+  <button data-tab="approve" onclick="switchTab('approve')">
+    <span class="ico">📋</span><span>অনুমোদন</span>
+    <span class="badge hide" id="pendingBadge">0</span>
+  </button>
+  <button data-tab="control" onclick="switchTab('control')">
+    <span class="ico">⚡</span><span>কন্ট্রোল</span>
+  </button>
+  <button data-tab="settings" onclick="switchTab('settings')">
+    <span class="ico">⚙️</span><span>সেটিংস</span>
+  </button>
+  <button data-tab="account" onclick="switchTab('account')">
+    <span class="ico">🔐</span><span>অ্যাকাউন্ট</span>
+  </button>
+</nav>
+
+<div id="toast"></div>
+
+<script>
+const PRESETS = [
+  {name:"ব্রেকিং রেড", c:["#7f0000","#ff1744","d"]},
+  {name:"লাল-কালো", c:["#111111","#c8102e","d"]},
+  {name:"নীল-লাল", c:["#0a1f5c","#c8102e","d"]},
+  {name:"সবুজ-লাল", c:["#06382b","#d7263d","d"]},
+  {name:"সাদা-নীল", c:["#0b3d91","#e63946","l"]},
+  {name:"ডিফল্ট", c:null}
+];
+const LAYOUTS = [
+  "০ — ডাবল ব্যান্ড","১ — ভাসমান কার্ড","২ — পুরো ছবি","৩ — গ্রেডিয়েন্ট ফ্রেম",
+  "৪ — শিরোনাম উপরে","৫ — আর্চ","৬ — কর্নার কাট","৭ — ব্রেকিং স্ট্রিপ"
+];
+const SOURCE_HINTS = {
+  prothomalo:"✅ চালু", prothomalo_en:"✅ চালু", dhakapost:"✅ চালু", jagonews:"✅ চালু",
+  bdnews24:"🟡 ওয়েবসাইট", dailystar:"⚠️ পুরোনো RSS", ntvbd:"⚠️ পুরোনো RSS",
+  ittefaq_en:"403 ব্লক", ittefaq:"403 ব্লক", samakal:"403 ব্লক", bdpratidin:"403 ব্লক",
+  kalerkantho:"403 ব্লক", jugantor:"403 ব্লক", dhakatribune:"403 ব্লক",
+  banglatribune:"403 ব্লক", banglanews24:"403 ব্লক"
+};
+
+let S = {
+  repo: localStorage.getItem('dr_repo') || 'urbanrabby/news-card-bot',
+  token: localStorage.getItem('dr_token') || '',
+  cfg: null,
+  cfgSha: null,
+  logoSha: null,
+  mode: 'approve',
+  runWfId: null,
+  runWfState: '',
+  issues: [],
+  imgUrls: {}
+};
+
+function toast(msg, ms=2600){
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('show');
+  clearTimeout(window._tt);
+  window._tt = setTimeout(()=>el.classList.remove('show'), ms);
+}
+
+async function api(path, opts={}){
+  const res = await fetch(`https://api.github.com/repos/${S.repo}${path}`, {
+    ...opts,
+    headers: {
+      'Authorization': 'Bearer ' + S.token,
+      'Accept': opts.accept || 'application/vnd.github+json',
+      ...(opts.headers || {})
+    }
+  });
+  if (opts.raw) {
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res;
+  }
+  if (res.status === 204) return null;
+  const text = await res.text();
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch {}
+  if (!res.ok) throw new Error((data && data.message) || `HTTP ${res.status}`);
+  return data;
+}
+
+function b64DecodeUtf8(b64){
+  const bin = atob(b64.replace(/\s+/g,''));
+  const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
+function b64EncodeUtf8(str){
+  const bytes = new TextEncoder().encode(str);
+  let bin = '';
+  for (let i=0;i<bytes.length;i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+function esc(s){
+  return String(s||'').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+/* Init dropdowns */
+(function initUI(){
+  const ls = document.getElementById('cfgLayout');
+  LAYOUTS.forEach((n,i)=>{ const o=document.createElement('option'); o.value=i; o.textContent=n; ls.appendChild(o); });
+  const fs = document.getElementById('cfgFrame');
+  for (let i=0;i<=7;i++){ const o=document.createElement('option'); o.value=i; o.textContent=`ফ্রেম ${i}`; fs.appendChild(o); }
+  const sw = document.getElementById('swatchBox');
+  PRESETS.forEach((p, idx)=>{
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'swatch'; b.dataset.idx = idx;
+    const bg = p.c ? `linear-gradient(135deg,${p.c[0]} 50%,${p.c[1]} 50%)` : 'linear-gradient(135deg,#0a1f5c 50%,#c8102e 50%)';
+    b.innerHTML = `<span class="sw-dot" style="background:${bg}"></span><span>${p.name}</span>`;
+    b.onclick = ()=>{ if(S.cfg){ S.cfg.colors = p.c ? [...p.c] : null; renderSwatches(); } };
+    sw.appendChild(b);
+  });
+})();
+
+function renderSwatches(){
+  const cur = S.cfg && S.cfg.colors ? JSON.stringify(S.cfg.colors) : 'null';
+  document.querySelectorAll('#swatchBox .swatch').forEach(b=>{
+    const p = PRESETS[+b.dataset.idx];
+    b.classList.toggle('active', JSON.stringify(p.c) === cur);
+  });
+}
+
+function showApp(connected){
+  document.getElementById('viewSetup').classList.toggle('hide', connected);
+  document.getElementById('bottomNav').classList.toggle('hide', !connected);
+  document.getElementById('btnRefresh').classList.toggle('hide', !connected);
+  if (connected) {
+    document.getElementById('accRepo').textContent = S.repo;
+    document.getElementById('accRepoLink').href = `https://github.com/${S.repo}`;
+    switchTab('approve');
+    refreshAll();
+  } else {
+    ['viewApprove','viewControl','viewSettings','viewAccount'].forEach(id=>document.getElementById(id).classList.add('hide'));
+    document.getElementById('subStatus').textContent = 'কানেক্ট করুন';
+  }
+}
+
+function switchTab(name){
+  ['approve','control','settings','account'].forEach(t=>{
+    document.getElementById('view' + t[0].toUpperCase() + t.slice(1)).classList.toggle('hide', t !== name);
+  });
+  document.querySelectorAll('#bottomNav button').forEach(b=>b.classList.toggle('active', b.dataset.tab === name));
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+async function connect(){
+  const repo = document.getElementById('inRepo').value.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\/$/,'');
+  const tok = document.getElementById('inToken').value.trim();
+  if (!repo.includes('/') || !tok) return toast('রিপো ও টোকেন দুটোই দিন');
+  const btn = document.getElementById('btnConnect');
+  btn.disabled = true; btn.textContent = 'চেক হচ্ছে...';
+  S.repo = repo; S.token = tok;
+  try {
+    await api('');
+    localStorage.setItem('dr_repo', repo);
+    localStorage.setItem('dr_token', tok);
+    document.getElementById('inToken').value = '';
+    toast('✅ সফলভাবে কানেক্ট হয়েছে!');
+    showApp(true);
+  } catch (e) {
+    toast('❌ কানেক্ট হয়নি: ' + e.message, 3800);
+  } finally {
+    btn.disabled = false; btn.textContent = '🚀 কানেক্ট করুন';
+  }
+}
+
+function logout(){
+  if (!confirm('টোকেন মুছে ডিসকানেক্ট করবেন?')) return;
+  localStorage.removeItem('dr_token');
+  S.token = '';
+  showApp(false);
+}
+
+async function refreshAll(){
+  document.getElementById('subStatus').textContent = 'আপডেট হচ্ছে...';
+  try {
+    await Promise.all([loadIssues(), loadStatus(), loadConfig(), loadLogo(), loadRuns()]);
+    document.getElementById('subStatus').textContent = S.mode === 'auto' ? 'অটো মোড চালু' : 'অনুমোদন মোড চালু';
+  } catch (e) {
+    toast('⚠️ ' + e.message, 3500);
+    document.getElementById('subStatus').textContent = 'রিফ্রেশ ব্যর্থ';
+  }
+}
+
+/* Issues & private card image loading */
+async function loadIssues(){
+  const list = document.getElementById('issueList');
+  const items = await api('/issues?state=open&per_page=30');
+  S.issues = (items || []).filter(i => !i.pull_request);
+  const badge = document.getElementById('pendingBadge');
+  badge.textContent = S.issues.length;
+  badge.classList.toggle('hide', S.issues.length === 0);
+  document.getElementById('stPending').textContent = `${S.issues.length} টি`;
+
+  if (!S.issues.length) {
+    list.innerHTML = `<div class="box empty"><div class="big">🎉</div><b>কোনো অপেক্ষমাণ কার্ড নেই</b><p style="margin-top:6px">নতুন খবর দেখতে ওপরে "⚡ এখনই কার্ড বানান" চাপুন।</p></div>`;
+    return;
+  }
+
+  list.innerHTML = S.issues.map(it => {
+    const body = it.body || '';
+    const imgMatch = body.match(/blob\/cards\/cards\/([^?)"\s]+)/);
+    const fname = imgMatch ? imgMatch[1] : '';
+    const srcMatch = body.match(/\*\*সূত্র:\*\*\s*([^\n*]+)/);
+    const linkMatch = body.match(/\*\*লিংক:\*\*\s*(\S+)/);
+    const capMatch = body.match(/```\n([\s\S]*?)```/);
+    const source = srcMatch ? srcMatch[1].trim() : '';
+    const link = linkMatch ? linkMatch[1].trim() : '';
+    const cap = capMatch ? capMatch[1].trim() : '';
+    const dt = new Date(it.created_at).toLocaleString('bn-BD',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+    const hasApprove = (it.labels||[]).some(l=>l.name==='approve');
+    return `
+      <article class="news-card" id="issue-${it.number}">
+        <div class="news-img-wrap" id="imgwrap-${it.number}" data-fname="${esc(fname)}">
+          <div class="news-img-loading">🖼️ ছবি লোড হচ্ছে...</div>
+        </div>
+        <div class="news-body">
+          <h3 class="news-title">${esc(it.title.replace(/^\[অনুমোদন\]\s*/,''))}</h3>
+          <div class="news-meta">
+            <span class="pill gold">#${it.number}</span>
+            ${source ? `<span>📰 ${esc(source)}</span>` : ''}
+            <span>🕒 ${esc(dt)}</span>
+            ${link ? `<a href="${esc(link)}" target="_blank" rel="noopener">মূল খবর ↗</a>` : ''}
+            ${hasApprove ? `<span class="pill ok">পোস্ট হচ্ছে...</span>` : ''}
+          </div>
+          ${cap ? `<div class="news-cap">${esc(cap)}</div>` : ''}
+          <div class="btn-row">
+            <button class="btn green" ${hasApprove?'disabled':''} onclick="reviewIssue(${it.number},'approve')">✅ পোস্ট করুন</button>
+            <button class="btn red" onclick="reviewIssue(${it.number},'reject')">❌ বাদ দিন</button>
+          </div>
+        </div>
+      </article>`;
+  }).join('');
+
+  // Load each private card image via GitHub API
+  S.issues.forEach(it => {
+    const wrap = document.getElementById(`imgwrap-${it.number}`);
+    const fname = wrap ? wrap.dataset.fname : '';
+    if (!fname) {
+      if (wrap) wrap.innerHTML = `<div class="news-img-loading">ছবি পাওয়া যায়নি</div>`;
+      return;
+    }
+    loadPrivateCardImage(it.number, fname);
+  });
+}
+
+async function loadPrivateCardImage(num, fname){
+  const wrap = document.getElementById(`imgwrap-${num}`);
+  try {
+    let url = S.imgUrls[fname];
+    if (!url) {
+      const res = await api(`/contents/cards/${encodeURIComponent(fname)}?ref=cards`, {
+        accept: 'application/vnd.github.raw',
+        raw: true
+      });
+      const blob = await res.blob();
+      url = URL.createObjectURL(blob);
+      S.imgUrls[fname] = url;
+    }
+    if (wrap) wrap.innerHTML = `<img src="${url}" alt="News card #${num}" loading="lazy">`;
+  } catch (e) {
+    if (wrap) wrap.innerHTML = `<div class="news-img-loading">ছবি লোড হয়নি (${esc(e.message)})</div>`;
+  }
+}
+
+async function reviewIssue(num, label){
+  const card = document.getElementById(`issue-${num}`);
+  if (card) card.querySelectorAll('button').forEach(b=>b.disabled=true);
+  try {
+    await api(`/issues/${num}/labels`, {
+      method: 'POST',
+      body: JSON.stringify({labels:[label]})
+    });
+    toast(label === 'approve' ? `✅ #${num} অনুমোদন হয়েছে — ১ মিনিটে পেজে পোস্ট হবে!` : `🗑️ #${num} বাতিল করা হয়েছে`);
+    setTimeout(()=>{ if (card && label === 'reject') card.remove(); loadIssues(); }, 900);
+  } catch (e) {
+    toast('❌ ' + e.message, 3500);
+    if (card) card.querySelectorAll('button').forEach(b=>b.disabled=false);
+  }
+}
+
+/* Status, Mode & Pause/Resume */
+async function loadStatus(){
+  try {
+    const v = await api('/actions/variables/POST_MODE');
+    S.mode = (v && v.value === 'auto') ? 'auto' : 'approve';
+  } catch { S.mode = 'approve'; }
+  document.getElementById('modeApprove').classList.toggle('active', S.mode === 'approve');
+  document.getElementById('modeAuto').classList.toggle('active', S.mode === 'auto');
+  document.getElementById('stMode').innerHTML = S.mode === 'auto'
+    ? '<span style="color:var(--gold)">⚡ অটো</span>'
+    : '<span style="color:#86efac">✅ অনুমোদন</span>';
+
+  const wfs = await api('/actions/workflows');
+  const runWf = (wfs.workflows || []).find(w => w.path.endsWith('/run.yml'));
+  if (runWf) {
+    S.runWfId = runWf.id;
+    S.runWfState = runWf.state;
+    const on = runWf.state === 'active';
+    document.getElementById('stBot').innerHTML = on
+      ? '<span style="color:#86efac">▶️ চালু</span>'
+      : '<span style="color:#fda4af">⏸️ বন্ধ</span>';
+    document.getElementById('btnResume').disabled = on;
+    document.getElementById('btnPause').disabled = !on;
+  }
+}
+
+async function setMode(mode){
+  try {
+    await api('/actions/variables/POST_MODE', {
+      method: 'PATCH',
+      body: JSON.stringify({name:'POST_MODE', value:mode})
+    });
+    S.mode = mode;
+    toast(mode === 'auto' ? '⚡ অটো মোড চালু হয়েছে' : '✅ অনুমোদন মোড চালু হয়েছে');
+    loadStatus();
+    document.getElementById('subStatus').textContent = mode === 'auto' ? 'অটো মোড চালু' : 'অনুমোদন মোড চালু';
+  } catch (e) {
+    toast('❌ মোড বদলায়নি: ' + e.message, 3500);
+  }
+}
+
+async function setBotEnabled(enable){
+  if (!S.runWfId) return toast('Workflow খুঁজে পাওয়া যায়নি');
+  try {
+    await api(`/actions/workflows/${S.runWfId}/${enable?'enable':'disable'}`, {method:'PUT'});
+    toast(enable ? '▶️ বট আবার চালু হয়েছে!' : '⏸️ বট সাময়িকভাবে বন্ধ রাখা হয়েছে');
+    loadStatus();
+  } catch (e) {
+    toast('❌ ' + e.message, 3500);
+  }
+}
+
+async function triggerWorkflow(file, msg){
+  try {
+    await api(`/actions/workflows/${file}/dispatches`, {
+      method: 'POST',
+      body: JSON.stringify({ref:'main'})
+    });
+    toast('🚀 ' + msg, 3200);
+    setTimeout(loadRuns, 3000);
+  } catch (e) {
+    toast('❌ ' + e.message, 3500);
+  }
+}
+
+async function loadRuns(){
+  const box = document.getElementById('runList');
+  const data = await api('/actions/runs?per_page=8');
+  const runs = data.workflow_runs || [];
+  if (!runs.length) { box.innerHTML = '<p>কোনো রান পাওয়া যায়নি।</p>'; return; }
+  box.innerHTML = runs.map(r => {
+    const dt = new Date(r.created_at).toLocaleString('bn-BD',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+    let pill = '<span class="pill warn">⏳ চলছে</span>';
+    if (r.status === 'completed') {
+      pill = r.conclusion === 'success'
+        ? '<span class="pill ok">✅ সফল</span>'
+        : `<span class="pill bad">❌ ${esc(r.conclusion||'ব্যর্থ')}</span>`;
+    }
+    return `<div class="run-item">
+      <div><b>${esc(r.name)}</b><small>${esc(dt)} · ${esc(r.event)}</small></div>
+      <a href="${esc(r.html_url)}" target="_blank" rel="noopener">${pill}</a>
+    </div>`;
+  }).join('');
+}
+
+/* Settings (bot/config.json) */
+async function loadConfig(){
+  const f = await api('/contents/bot/config.json?ref=main');
+  S.cfgSha = f.sha;
+  S.cfg = JSON.parse(b64DecodeUtf8(f.content));
+  const c = S.cfg;
+  pickSize(c.size || 1350, true);
+  document.getElementById('cfgLayout').value = c.layout ?? 0;
+  document.getElementById('cfgFrame').value = c.frame ?? 0;
+  document.getElementById('cfgSite').value = c.site_text || '';
+  document.getElementById('cfgTag').value = c.card_tag || '';
+  document.getElementById('cfgHash').value = c.hashtags || '';
+  document.getElementById('cfgMaxDay').value = c.max_posts_per_day ?? 12;
+  document.getElementById('cfgMaxRun').value = c.max_cards_per_run ?? 3;
+  renderSwatches();
+  renderSources();
+}
+
+function pickSize(sz, silent){
+  if (S.cfg) S.cfg.size = sz;
+  document.querySelectorAll('[data-size]').forEach(b=>b.classList.toggle('active', +b.dataset.size === sz));
+  const label = sz === 1080 ? '১:১ (1080)' : sz === 1920 ? '৯:১৬ (1920)' : '৪:৫ (1350)';
+  document.getElementById('stSize').textContent = label;
+  if (!silent) toast(`সাইজ নির্বাচিত: ${label} — সেভ করতে ভুলবেন না`);
+}
+
+function renderSources(){
+  const box = document.getElementById('srcList');
+  const dis = new Set(S.cfg.disabled_sources || []);
+  box.innerHTML = (S.cfg.sources || []).map(src => {
+    const on = !dis.has(src.id);
+    const hint = SOURCE_HINTS[src.id] || '';
+    return `<div class="src-item">
+      <div class="src-info">
+        <b>${esc(src.name)} ${hint ? `<span class="pill" style="font-size:.7rem;margin-left:4px">${esc(hint)}</span>` : ''}</b>
+        <small>${esc(src.id)}</small>
+      </div>
+      <button type="button" class="toggle ${on?'on':''}" aria-label="${esc(src.name)}" onclick="toggleSource('${esc(src.id)}',this)"></button>
+    </div>`;
+  }).join('');
+}
+
+function toggleSource(id, el){
+  const set = new Set(S.cfg.disabled_sources || []);
+  if (set.has(id)) set.delete(id); else set.add(id);
+  S.cfg.disabled_sources = [...set];
+  el.classList.toggle('on', !set.has(id));
+}
+
+async function saveConfig(){
+  if (!S.cfg) return;
+  const btn = document.getElementById('btnSaveCfg');
+  btn.disabled = true; btn.textContent = 'সেভ হচ্ছে...';
+  S.cfg.layout = +document.getElementById('cfgLayout').value;
+  S.cfg.frame = +document.getElementById('cfgFrame').value;
+  S.cfg.site_text = document.getElementById('cfgSite').value.trim();
+  S.cfg.card_tag = document.getElementById('cfgTag').value.trim();
+  S.cfg.hashtags = document.getElementById('cfgHash').value.trim();
+  S.cfg.max_posts_per_day = Math.max(1, +document.getElementById('cfgMaxDay').value || 12);
+  S.cfg.max_cards_per_run = Math.max(1, +document.getElementById('cfgMaxRun').value || 3);
+  try {
+    const res = await api('/contents/bot/config.json', {
+      method: 'PUT',
+      body: JSON.stringify({
+        message: 'Update config.json via Dhaka Radar Panel',
+        content: b64EncodeUtf8(JSON.stringify(S.cfg, null, 2)),
+        sha: S.cfgSha,
+        branch: 'main'
+      })
+    });
+    S.cfgSha = res.content.sha;
+    toast('✅ সেটিংস সেভ হয়েছে! পরের রান থেকে কার্যকর হবে।', 3000);
+  } catch (e) {
+    toast('❌ সেভ হয়নি: ' + e.message, 3800);
+    await loadConfig();
+  } finally {
+    btn.disabled = false; btn.textContent = '💾 সেটিংস সেভ করুন';
+  }
+}
+
+/* Logo upload/remove */
+async function loadLogo(){
+  const img = document.getElementById('logoPreview');
+  const del = document.getElementById('btnDelLogo');
+  try {
+    const meta = await api('/contents/logo.png?ref=main');
+    S.logoSha = meta.sha;
+    const raw = await api('/contents/logo.png?ref=main', {accept:'application/vnd.github.raw', raw:true});
+    const blob = await raw.blob();
+    img.src = URL.createObjectURL(blob);
+    img.classList.remove('hide');
+    del.disabled = false;
+  } catch {
+    S.logoSha = null;
+    img.classList.add('hide');
+    del.disabled = true;
+  }
+}
+
+async function uploadLogo(input){
+  const file = input.files && input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async () => {
+    const b64 = String(reader.result).split(',')[1];
+    try {
+      const body = { message: 'Upload logo.png via Dhaka Radar Panel', content: b64, branch: 'main' };
+      if (S.logoSha) body.sha = S.logoSha;
+      const res = await api('/contents/logo.png', { method:'PUT', body: JSON.stringify(body) });
+      S.logoSha = res.content.sha;
+      toast('✅ লোগো আপলোড হয়েছে!');
+      loadLogo();
+    } catch (e) {
+      toast('❌ লোগো আপলোড হয়নি: ' + e.message, 3800);
+    } finally { input.value = ''; }
+  };
+  reader.readAsDataURL(file);
+}
+
+async function removeLogo(){
+  if (!S.logoSha || !confirm('লোগোটি সরিয়ে ফেলবেন?')) return;
+  try {
+    await api('/contents/logo.png', {
+      method: 'DELETE',
+      body: JSON.stringify({ message:'Remove logo.png via Dhaka Radar Panel', sha:S.logoSha, branch:'main' })
+    });
+    S.logoSha = null;
+    toast('🗑️ লোগো সরানো হয়েছে');
+    loadLogo();
+  } catch (e) {
+    toast('❌ ' + e.message, 3500);
+  }
+}
+
+/* Boot */
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{});
+document.getElementById('inRepo').value = S.repo;
+showApp(Boolean(S.token));
+</script>
+</body>
+</html>
