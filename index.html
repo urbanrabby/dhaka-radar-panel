@@ -204,6 +204,17 @@ nav.bottom{
   background:rgba(255,23,68,.16);border-color:rgba(255,23,68,.45);color:#fda4af;
 }
 .feed-btn:disabled{opacity:.5;cursor:not-allowed}
+.sel-chk{
+  width:20px;height:20px;accent-color:var(--red);cursor:pointer;flex-shrink:0;margin-top:2px;
+}
+.bulk-bar{
+  display:flex;gap:8px;align-items:center;margin-bottom:10px;
+}
+.bulk-bar .btn{padding:8px 10px;font-size:.82rem}
+.card-check-row{
+  display:flex;align-items:center;gap:8px;padding:8px 12px;
+  background:var(--surface2);border-bottom:1px solid var(--line);font-size:.82rem;color:var(--mute);
+}
 nav.bottom button{
   display:flex;flex-direction:column;align-items:center;gap:2px;
   padding:6px 4px;border-radius:10px;color:var(--mute);font-size:.74rem;font-weight:600;
@@ -303,9 +314,13 @@ nav.bottom .badge{
 
   <!-- TAB 1: PENDING APPROVALS -->
   <section id="viewApprove" class="hide">
-    <div class="btn-row" style="margin-bottom:14px">
+    <div class="btn-row" style="margin-bottom:10px">
       <button class="btn maroon" onclick="triggerWorkflow('run.yml','নতুন কার্ড বানানো শুরু হয়েছে!')">⚡ এখনই কার্ড বানান</button>
       <button class="btn ghost" onclick="loadIssues()">↻ তালিকা রিফ্রেশ</button>
+    </div>
+    <div class="bulk-bar hide" id="issueBulkBar">
+      <button type="button" class="btn ghost" onclick="toggleSelectAllIssues()" id="btnSelAllIssues">☑️ সব সিলেক্ট</button>
+      <button type="button" class="btn red" onclick="bulkDeleteIssues()" id="btnBulkDelIssues" disabled>🗑️ নির্বাচিত ডিলিট (0)</button>
     </div>
     <div id="issueList"></div>
   </section>
@@ -322,7 +337,11 @@ nav.bottom .badge{
         <select id="feedFilter" onchange="renderFeed()"><option value="">সব সাইট</option></select>
         <input type="text" id="feedSearch" placeholder="খবর খুঁজুন..." oninput="renderFeed()">
       </div>
-      <button type="button" class="btn red" style="margin-top:10px;padding:8px 12px;font-size:.84rem" onclick="clearAllFeed()">🧹 সব খবর ক্লিয়ার করুন</button>
+      <div class="bulk-bar" style="margin-top:10px;margin-bottom:0">
+        <button type="button" class="btn ghost" onclick="toggleSelectAllFeed()" id="btnSelAllFeed">☑️ সব সিলেক্ট</button>
+        <button type="button" class="btn red" onclick="bulkDeleteFeed()" id="btnBulkDelFeed" disabled>🗑️ নির্বাচিত মুছুন (0)</button>
+      </div>
+      <button type="button" class="btn ghost" style="margin-top:8px;padding:7px 12px;font-size:.8rem;color:#fda4af" onclick="clearAllFeed()">🧹 সব খবর একসাথে ক্লিয়ার করুন</button>
     </div>
     <div id="feedList"><p style="text-align:center;color:var(--mute)">লোড হচ্ছে...</p></div>
   </section>
@@ -809,6 +828,9 @@ async function loadIssues(){
   badge.textContent = S.issues.length;
   badge.classList.toggle('hide', S.issues.length === 0);
   document.getElementById('stPending').textContent = `${S.issues.length} টি`;
+  ISSUE_SEL = new Set([...ISSUE_SEL].filter(n => S.issues.some(i => i.number === n)));
+  document.getElementById('issueBulkBar').classList.toggle('hide', S.issues.length === 0);
+  _updateIssueBulkUI();
 
   if (!S.issues.length) {
     list.innerHTML = `<div class="box empty"><div class="big">🎉</div><b>কোনো অপেক্ষমাণ কার্ড নেই</b><p style="margin-top:6px">নতুন খবর দেখতে ওপরে "⚡ এখনই কার্ড বানান" চাপুন।</p></div>`;
@@ -833,6 +855,10 @@ async function loadIssues(){
     const isAI = body.includes('AI রিরাইট');
     return `
       <article class="news-card" id="issue-${it.number}" ${isSafety?'style="border-color:#d97706"':''}>
+        <label class="card-check-row">
+          <input type="checkbox" class="sel-chk" ${ISSUE_SEL.has(it.number)?'checked':''} onchange="toggleIssueSel(${it.number},this.checked)">
+          <span>#${it.number} সিলেক্ট করুন</span>
+        </label>
         <div class="news-img-wrap" id="imgwrap-${it.number}" data-fname="${esc(fname)}">
           <div class="news-img-loading">🖼️ ছবি লোড হচ্ছে...</div>
         </div>
@@ -920,6 +946,71 @@ async function deleteIssueGraphQL(nodeId){
     const j = await res.json();
     return !j.errors;
   } catch { return false; }
+}
+
+let ISSUE_SEL = new Set();
+
+function toggleIssueSel(num, on){
+  if (on) ISSUE_SEL.add(num); else ISSUE_SEL.delete(num);
+  _updateIssueBulkUI();
+}
+function _updateIssueBulkUI(){
+  const cnt = ISSUE_SEL.size;
+  const delBtn = document.getElementById('btnBulkDelIssues');
+  const allBtn = document.getElementById('btnSelAllIssues');
+  if (delBtn) { delBtn.disabled = cnt === 0; delBtn.textContent = `🗑️ নির্বাচিত ডিলিট (${cnt})`; }
+  if (allBtn) { allBtn.textContent = (S.issues.length && cnt === S.issues.length) ? '☐ সিলেক্ট বাতিল' : '☑️ সব সিলেক্ট'; }
+}
+function toggleSelectAllIssues(){
+  if (ISSUE_SEL.size === S.issues.length) ISSUE_SEL.clear();
+  else S.issues.forEach(i => ISSUE_SEL.add(i.number));
+  document.querySelectorAll('#issueList .sel-chk').forEach(c => {
+    const num = Number((c.closest('.news-card')?.id || '').replace('issue-',''));
+    c.checked = ISSUE_SEL.has(num);
+  });
+  _updateIssueBulkUI();
+}
+async function bulkDeleteIssues(){
+  const nums = [...ISSUE_SEL];
+  if (!nums.length) return;
+  if (!confirm(`নির্বাচিত ${nums.length}টি কার্ড ও তাদের ছবি GitHub থেকে স্থায়ীভাবে মুছে ফেলবেন?`)) return;
+  const delBtn = document.getElementById('btnBulkDelIssues');
+  delBtn.disabled = true; delBtn.textContent = `মুছছে (${nums.length})...`;
+  let done = 0;
+  for (const num of nums) {
+    try {
+      const it = S.issues.find(i => i.number === num);
+      const body = (it && it.body) || '';
+      const imgMatch = body.match(/blob\/cards\/cards\/([^?)"\s]+)/);
+      const fname = imgMatch ? imgMatch[1] : '';
+      if (fname) {
+        await deleteFileOnCards(fname);
+        const base = fname.replace(/\.[^.]+$/, '');
+        for (const ext of ['.jpg','.webp','.png','.avif']) {
+          await deleteFileOnCards(`raw-${base}${ext}`);
+        }
+      }
+      let deleted = false;
+      if (it && it.node_id) deleted = await deleteIssueGraphQL(it.node_id);
+      if (!deleted) {
+        await api(`/issues/${num}/labels`, { method:'POST', body:JSON.stringify({labels:['reject']}) });
+        await api(`/issues/${num}`, { method:'PATCH', body:JSON.stringify({state:'closed'}) });
+      }
+      S.issues = S.issues.filter(i => i.number !== num);
+      ISSUE_SEL.delete(num);
+      const card = document.getElementById(`issue-${num}`);
+      if (card) card.remove();
+      done++;
+    } catch {}
+  }
+  const badge = document.getElementById('pendingBadge');
+  badge.textContent = S.issues.length;
+  badge.classList.toggle('hide', S.issues.length === 0);
+  document.getElementById('stPending').textContent = `${S.issues.length} টি`;
+  document.getElementById('issueBulkBar').classList.toggle('hide', S.issues.length === 0);
+  _updateIssueBulkUI();
+  if (!S.issues.length) loadIssues();
+  toast(`🗑️ ${done}টি কার্ড GitHub থেকে মুছে ফেলা হয়েছে!`, 3200);
 }
 
 async function reviewIssue(num, label){
@@ -1435,6 +1526,8 @@ let FEED_ITEMS = [];
 let FEED_SHA = null;
 let FEED_UPDATED = '';
 let FEED_SENT = new Set();
+let FEED_SEL = new Set();
+let FEED_VISIBLE = [];
 
 async function loadLocalFeed(){
   const box = document.getElementById('feedList');
@@ -1517,6 +1610,45 @@ async function clearAllFeed(){
   }
 }
 
+function _updateFeedBulkUI(){
+  const cnt = FEED_SEL.size;
+  const delBtn = document.getElementById('btnBulkDelFeed');
+  const allBtn = document.getElementById('btnSelAllFeed');
+  if (delBtn) { delBtn.disabled = cnt === 0; delBtn.textContent = `🗑️ নির্বাচিত মুছুন (${cnt})`; }
+  const allVisSelected = FEED_VISIBLE.length > 0 && FEED_VISIBLE.every(it => FEED_SEL.has(it.link));
+  if (allBtn) { allBtn.textContent = allVisSelected ? '☐ সিলেক্ট বাতিল' : '☑️ সব সিলেক্ট'; }
+}
+function toggleFeedSel(link, on){
+  if (on) FEED_SEL.add(link); else FEED_SEL.delete(link);
+  _updateFeedBulkUI();
+}
+function toggleSelectAllFeed(){
+  const allVisSelected = FEED_VISIBLE.length > 0 && FEED_VISIBLE.every(it => FEED_SEL.has(it.link));
+  if (allVisSelected) FEED_VISIBLE.forEach(it => FEED_SEL.delete(it.link));
+  else FEED_VISIBLE.forEach(it => FEED_SEL.add(it.link));
+  renderFeed();
+}
+async function bulkDeleteFeed(){
+  const cnt = FEED_SEL.size;
+  if (!cnt) return;
+  if (!confirm(`নির্বাচিত ${cnt}টি খবর তালিকা ও GitHub থেকে মুছে ফেলবেন?`)) return;
+  const prev = FEED_ITEMS;
+  FEED_ITEMS = FEED_ITEMS.filter(it => !FEED_SEL.has(it.link));
+  const delBtn = document.getElementById('btnBulkDelFeed');
+  delBtn.disabled = true; delBtn.textContent = 'মুছছে...';
+  try {
+    await _persistLocalFeed(`Bulk delete ${cnt} items from local_feed.json`);
+    FEED_SEL.clear();
+    _updateFeedCounts();
+    renderFeed();
+    toast(`🗑️ একসাথে ${cnt}টি খবর মুছে ফেলা হয়েছে!`, 3200);
+  } catch (e) {
+    FEED_ITEMS = prev;
+    toast('❌ মুছতে পারেনি: ' + e.message, 3500);
+    await loadLocalFeed();
+  }
+}
+
 function renderFeed(){
   const box = document.getElementById('feedList');
   const srcF = document.getElementById('feedFilter').value;
@@ -1526,6 +1658,9 @@ function renderFeed(){
     if (q && !(String(it.title||'').toLowerCase().includes(q) || String(it.description||'').toLowerCase().includes(q))) return false;
     return true;
   });
+  FEED_VISIBLE = list;
+  FEED_SEL = new Set([...FEED_SEL].filter(l => FEED_ITEMS.some(it => it.link === l)));
+  _updateFeedBulkUI();
   if (!list.length) {
     box.innerHTML = `<div class="box empty"><div class="big">🔍</div><b>কোনো খবর মেলেনি</b></div>`;
     return;
@@ -1535,8 +1670,11 @@ function renderFeed(){
     const desc = (it.description && !String(it.description).toLowerCase().includes('comprehensive up-to-date news coverage')) ? it.description : '';
     const dt = it.published ? new Date(it.published).toLocaleString('bn-BD',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}) : '';
     const sent = FEED_SENT.has(it.link);
+    const checked = FEED_SEL.has(it.link);
+    const linkArg = JSON.stringify(it.link).replace(/"/g,'&quot;');
     return `
       <div class="feed-item">
+        <input type="checkbox" class="sel-chk" ${checked?'checked':''} onchange="toggleFeedSel(${linkArg},this.checked)">
         ${rawImg
           ? `<img class="feed-thumb" src="${esc(rawImg)}" alt="" loading="lazy" onerror="this.outerHTML='<div class=&quot;feed-thumb empty&quot;>📰</div>'">`
           : `<div class="feed-thumb empty">📰</div>`}
