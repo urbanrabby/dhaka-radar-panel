@@ -118,13 +118,18 @@ input:focus,select:focus,textarea:focus{border-color:var(--gold)}
 .prog-track{height:10px;background:var(--bg);border:1px solid var(--line);border-radius:99px;overflow:hidden;margin:8px 0 4px}
 .prog-fill{height:100%;background:linear-gradient(90deg,var(--red),var(--gold));border-radius:99px;transition:width .35s ease}
 
-/* Skeleton Loader */
-@keyframes shimmer{0%{background-position:-400px 0}100%{background-position:400px 0}}
-.skel{
-  background:linear-gradient(90deg,#1d1518 25%,#2d2126 50%,#1d1518 75%);
-  background-size:800px 100%;animation:shimmer 1.3s infinite linear;border-radius:12px;
+/* Clean Loading State (replaces stuck infinite shimmer) */
+@keyframes spin{to{transform:rotate(360deg)}}
+.skel-card{
+  background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+  padding:28px 16px;text-align:center;color:var(--mute);font-size:.9rem;margin-bottom:14px;
+  display:flex;align-items:center;justify-content:center;gap:10px;
 }
-.skel-card{height:290px;margin-bottom:14px;border:1px solid var(--line)}
+.skel-spin{
+  width:20px;height:20px;border-radius:50%;
+  border:2.5px solid rgba(255,228,92,.25);border-top-color:var(--gold);
+  animation:spin .8s linear infinite;flex-shrink:0;
+}
 
 /* Live Card Preview */
 .preview-wrap{
@@ -982,7 +987,7 @@ nav.bottom .badge{
 </div>
 
 <script>
-const APP_VERSION = 'v19';
+const APP_VERSION = 'v20';
 const PRESETS = [
   {name:"ব্রেকিং রেড", c:["#7f0000","#ff1744","d"]},
   {name:"লাল-কালো", c:["#111111","#c8102e","d"]},
@@ -1051,34 +1056,44 @@ window.addEventListener('offline', updateOnlineUI);
 updateOnlineUI();
 
 async function api(path, opts={}){
-  const res = await fetch(`https://api.github.com/repos/${S.repo}${path}`, {
-    ...opts,
-    cache: 'no-store',
-    headers: {
-      'Authorization': 'Bearer ' + S.token,
-      'Accept': opts.accept || 'application/vnd.github+json',
-      ...(opts.headers || {})
+  const ctrl = new AbortController();
+  const timer = setTimeout(()=>ctrl.abort(), opts.timeout || 15000);
+  try {
+    const res = await fetch(`https://api.github.com/repos/${S.repo}${path}`, {
+      ...opts,
+      signal: ctrl.signal,
+      cache: 'no-store',
+      headers: {
+        'Authorization': 'Bearer ' + S.token,
+        'Accept': opts.accept || 'application/vnd.github+json',
+        ...(opts.headers || {})
+      }
+    });
+    const rem = res.headers.get('X-RateLimit-Remaining');
+    if (rem !== null) {
+      S.rateLeft = Number(rem);
+      const rp = document.getElementById('ratePill');
+      if (rp) {
+        rp.textContent = `API বাকি: ${rem}`;
+        rp.className = 'pill ' + (S.rateLeft < 100 ? 'warn' : 'ok');
+      }
     }
-  });
-  const rem = res.headers.get('X-RateLimit-Remaining');
-  if (rem !== null) {
-    S.rateLeft = Number(rem);
-    const rp = document.getElementById('ratePill');
-    if (rp) {
-      rp.textContent = `API বাকি: ${rem}`;
-      rp.className = 'pill ' + (S.rateLeft < 100 ? 'warn' : 'ok');
+    if (opts.raw) {
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res;
     }
+    if (res.status === 204) return null;
+    const text = await res.text();
+    let data = null;
+    try { data = text ? JSON.parse(text) : null; } catch {}
+    if (!res.ok) throw new Error((data && data.message) || `HTTP ${res.status}`);
+    return data;
+  } catch (e) {
+    if (e && e.name === 'AbortError') throw new Error('সময় শেষ (Timeout) — ইন্টারনেট চেক করে আবার চেষ্টা করুন');
+    throw e;
+  } finally {
+    clearTimeout(timer);
   }
-  if (opts.raw) {
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return res;
-  }
-  if (res.status === 204) return null;
-  const text = await res.text();
-  let data = null;
-  try { data = text ? JSON.parse(text) : null; } catch {}
-  if (!res.ok) throw new Error((data && data.message) || `HTTP ${res.status}`);
-  return data;
 }
 
 function b64DecodeUtf8(b64){
@@ -1108,8 +1123,9 @@ function _fallbackCopy(txt, msg){
   try { document.execCommand('copy'); toast(msg); } catch { toast('কপি হয়নি'); }
   ta.remove();
 }
-function renderSkeletons(el, count=3){
-  el.innerHTML = Array.from({length:count}, ()=>'<div class="skel skel-card"></div>').join('');
+function renderSkeletons(el){
+  if (!el) return;
+  el.innerHTML = `<div class="skel-card" data-loading="1"><span class="skel-spin"></span><span>লোড হচ্ছে...</span></div>`;
 }
 
 /* Live Card Preview */
@@ -1194,9 +1210,18 @@ function showApp(connected){
     document.getElementById('accRepo').textContent = S.repo;
     document.getElementById('accRepoLink').href = `https://github.com/${S.repo}`;
     switchTab('approve');
-    renderSkeletons(document.getElementById('issueList'), 2);
-    renderSkeletons(document.getElementById('feedList'), 2);
+    renderSkeletons(document.getElementById('issueList'));
+    renderSkeletons(document.getElementById('feedList'));
     refreshAll();
+    clearTimeout(window._skelGuard);
+    window._skelGuard = setTimeout(()=>{
+      ['issueList','feedList'].forEach(id=>{
+        const el = document.getElementById(id);
+        if (el && el.querySelector('[data-loading="1"]')) {
+          el.innerHTML = `<div class="box empty"><div class="big">⏳</div><b>লোড হতে দেরি হচ্ছে</b><p style="margin:6px 0 10px">নেটওয়ার্ক ধীর অথবা টোকেন/API সমস্যা হতে পারে।</p><button class="btn ghost" style="max-width:220px;margin:0 auto" onclick="refreshAll()">↻ আবার চেষ্টা করুন</button></div>`;
+        }
+      });
+    }, 10000);
   } else {
     ['viewApprove','viewFeed','viewControl','viewSettings','viewAccount'].forEach(id=>document.getElementById(id).classList.add('hide'));
     document.getElementById('subStatus').textContent = 'কানেক্ট করুন';
@@ -1252,12 +1277,13 @@ async function logout(){
 
 async function refreshAll(){
   document.getElementById('subStatus').textContent = 'আপডেট হচ্ছে...';
-  try {
-    await Promise.all([loadIssues(), loadLocalFeed(), loadStatus(), loadConfig(), loadLogo(), loadRuns(), loadState(), loadFeedStatus()]);
-    document.getElementById('subStatus').textContent = (S.mode === 'auto' ? 'অটো মোড চালু' : 'অনুমোদন মোড চালু') + ' · ' + APP_VERSION;
-  } catch (e) {
-    toast('⚠️ ' + e.message, 3500);
+  const results = await Promise.allSettled([loadIssues(), loadLocalFeed(), loadStatus(), loadConfig(), loadLogo(), loadRuns(), loadState(), loadFeedStatus()]);
+  const failed = results.filter(r => r.status === 'rejected');
+  if (failed.length === results.length) {
+    toast('⚠️ ' + (failed[0].reason?.message || 'লোড ব্যর্থ'), 3500);
     document.getElementById('subStatus').textContent = 'রিফ্রেশ ব্যর্থ · ' + APP_VERSION;
+  } else {
+    document.getElementById('subStatus').textContent = (S.mode === 'auto' ? 'অটো মোড চালু' : 'অনুমোদন মোড চালু') + ' · ' + APP_VERSION;
   }
 }
 
@@ -1337,7 +1363,13 @@ function renderPostedHistory(){
 /* Issues & private card image loading */
 async function loadIssues(){
   const list = document.getElementById('issueList');
-  const items = await api('/issues?state=open&per_page=30');
+  let items;
+  try {
+    items = await api('/issues?state=open&per_page=30');
+  } catch (e) {
+    list.innerHTML = `<div class="box empty"><div class="big">⚠️</div><b>কার্ড লোড করা যায়নি</b><p style="margin:6px 0 10px">${esc(e.message)}</p><button class="btn ghost" style="max-width:220px;margin:0 auto" onclick="loadIssues()">↻ আবার চেষ্টা করুন</button></div>`;
+    return;
+  }
   S.issues = (items || []).filter(i => !i.pull_request && !(i.labels||[]).some(l=>l.name==='reject'));
   const badge = document.getElementById('pendingBadge');
   badge.textContent = S.issues.length;
