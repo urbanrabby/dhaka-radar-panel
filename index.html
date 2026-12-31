@@ -957,9 +957,25 @@ nav.bottom .badge{
       <button type="button" class="hbtn" onclick="closeCustomCard()">✕ বন্ধ</button>
     </h2>
     <p style="font-size:.82rem;color:var(--mute);margin-top:0">কোনো লিংক ছাড়াই নিজস্ব শিরোনাম, ট্যাগ ও ছবি (ঐচ্ছিক) দিয়ে কার্ড বানিয়ে অনুমোদনে পাঠান বা সরাসরি পেজে পোস্ট করুন।</p>
+    <div class="preview-wrap" style="padding:10px;margin-bottom:12px">
+      <div class="pcard r1350 lay-0 frm-0" id="ccCardPrev" style="max-width:235px">
+        <div class="pcard-photo" id="ccPvPhoto">
+          <div class="pcard-logo" id="ccPvLogo"><span id="ccPvLogoTxt">Dhaka Radar</span></div>
+          <div class="pcard-tag" id="ccPvTag">ব্রেকিং</div>
+        </div>
+        <div class="pcard-bar" id="ccPvBar">
+          <div class="pcard-date" id="ccPvDate">৩১ ডিসেম্বর, ২০২৬</div>
+          <div class="pcard-hl" id="ccPvHl">এখানে আপনার <b>শিরোনাম</b> দেখাবে</div>
+          <div class="pcard-foot">
+            <span id="ccPvSite">Dhaka Radar</span>
+            <span id="ccPvSrc">সূত্র: বিশেষ সংবাদ</span>
+          </div>
+        </div>
+      </div>
+    </div>
     <label class="field" style="margin-bottom:6px">
       <span>📰 কার্ডের শিরোনাম *</span>
-      <input type="text" id="ccHeadline" placeholder="যেমন: আজ রাতে [[বিশেষ ঘোষণা]] আসছে" oninput="renderHlPreview('ccHeadline','ccHlPrev')">
+      <input type="text" id="ccHeadline" placeholder="যেমন: আজ রাতে [[বিশেষ ঘোষণা]] আসছে" oninput="renderHlPreview('ccHeadline','ccHlPrev');updateCustomCardPreview()">
     </label>
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap">
       <button type="button" class="pill gold" style="cursor:pointer" onclick="wrapHighlight('ccHeadline','ccHlPrev')">⭐ সিলেক্টেড শব্দ হাইলাইট</button>
@@ -967,16 +983,16 @@ nav.bottom .badge{
     </div>
     <div id="ccHlPrev" class="hl-prev hide"></div>
     <div class="site-chips" style="margin-bottom:8px">
-      <button type="button" class="site-chip" onclick="document.getElementById('ccTag').value='ব্রেকিং'">ব্রেকিং</button>
-      <button type="button" class="site-chip" onclick="document.getElementById('ccTag').value='সর্বশেষ'">সর্বশেষ</button>
-      <button type="button" class="site-chip" onclick="document.getElementById('ccTag').value='বিশেষ সংবাদ'">বিশেষ সংবাদ</button>
-      <button type="button" class="site-chip" onclick="document.getElementById('ccTag').value='খেলাধুলা'">খেলাধুলা</button>
-      <button type="button" class="site-chip" onclick="document.getElementById('ccTag').value='রাজনীতি'">রাজনীতি</button>
-      <button type="button" class="site-chip" onclick="document.getElementById('ccTag').value='ঈদ মোবারক'">ঈদ মোবারক</button>
+      <button type="button" class="site-chip" onclick="pickCcTag('ব্রেকিং')">ব্রেকিং</button>
+      <button type="button" class="site-chip" onclick="pickCcTag('সর্বশেষ')">সর্বশেষ</button>
+      <button type="button" class="site-chip" onclick="pickCcTag('বিশেষ সংবাদ')">বিশেষ সংবাদ</button>
+      <button type="button" class="site-chip" onclick="pickCcTag('খেলাধুলা')">খেলাধুলা</button>
+      <button type="button" class="site-chip" onclick="pickCcTag('রাজনীতি')">রাজনীতি</button>
+      <button type="button" class="site-chip" onclick="pickCcTag('ঈদ মোবারক')">ঈদ মোবারক</button>
     </div>
     <div class="btn-row">
-      <label class="field"><span>🏷️ ট্যাগ</span><input type="text" id="ccTag" value="ব্রেকিং"></label>
-      <label class="field"><span>সূত্র / লেবেল (ঐচ্ছিক)</span><input type="text" id="ccSource" placeholder="খালি রাখলে পেজের নাম"></label>
+      <label class="field"><span>🏷️ ট্যাগ</span><input type="text" id="ccTag" value="ব্রেকিং" oninput="updateCustomCardPreview()"></label>
+      <label class="field"><span>সূত্র / লেবেল (ঐচ্ছিক)</span><input type="text" id="ccSource" placeholder="খালি রাখলে পেজের নাম" oninput="updateCustomCardPreview()"></label>
     </div>
     <label class="btn ghost" style="margin:0 0 12px;cursor:pointer;padding:10px;font-size:.86rem">
       <span id="ccImgLbl">📷 ছবি দিন (ঐচ্ছিক — না দিলে ব্রেকিং রাডার ব্যাকড্রপ)</span>
@@ -1020,7 +1036,7 @@ nav.bottom .badge{
 </div>
 
 <script>
-const APP_VERSION = 'v21';
+const APP_VERSION = 'v22';
 const PRESETS = [
   {name:"ব্রেকিং রেড", c:["#7f0000","#ff1744","d"]},
   {name:"লাল-কালো", c:["#111111","#c8102e","d"]},
@@ -2439,6 +2455,7 @@ function wrapHighlight(inputId, prevId){
   if (!sel) return;
   el.value = v.slice(0, s) + '[[' + sel + ']]' + v.slice(e);
   renderHlPreview(inputId, prevId);
+  if (inputId === 'ccHeadline') updateCustomCardPreview();
   toast(`⭐ "${sel}" হলুদ হাইলাইট হবে!`);
 }
 function renderHlPreview(inputId, prevId){
@@ -2450,10 +2467,44 @@ function renderHlPreview(inputId, prevId){
   pv.classList.remove('hide');
 }
 
-/* Custom Card Composer (#1) */
-let CC_IMG_B64 = '';
+/* Custom Card Composer (#1) with Live Preview */
+let CC_IMG_B64 = '', CC_IMG_URL = '';
+function pickCcTag(val){
+  document.getElementById('ccTag').value = val;
+  updateCustomCardPreview();
+}
+function updateCustomCardPreview(){
+  const c = S.cfg || {};
+  renderCardPreview({
+    elId:'ccCardPrev', barId:'ccPvBar', tagId:'ccPvTag', dateId:'ccPvDate', siteId:'ccPvSite', logoId:'ccPvLogo',
+    size: c.size || 1350, layout: c.layout ?? 0, frame: c.frame ?? 0, colors: c.colors,
+    site: c.site_text || 'Dhaka Radar',
+    tag: document.getElementById('ccTag').value.trim() || 'ব্রেকিং',
+    logoUrl: S.logoUrl
+  });
+  const hlRaw = document.getElementById('ccHeadline').value.trim();
+  const hlEl = document.getElementById('ccPvHl');
+  if (hlEl) {
+    if (!hlRaw) hlEl.innerHTML = 'এখানে আপনার <b>শিরোনাম</b> দেখাবে';
+    else if (/\[\[[\s\S]+?\]\]/.test(hlRaw)) hlEl.innerHTML = esc(hlRaw).replace(/\[\[([\s\S]+?)\]\]/g, '<b>$1</b>');
+    else hlEl.textContent = hlRaw;
+  }
+  const srcEl = document.getElementById('ccPvSrc');
+  const srcVal = document.getElementById('ccSource').value.trim() || (c.site_text || 'বিশেষ সংবাদ');
+  if (srcEl) srcEl.textContent = 'সূত্র: ' + srcVal;
+  const ph = document.getElementById('ccPvPhoto');
+  if (ph) {
+    if (CC_IMG_URL) {
+      ph.style.background = `url("${CC_IMG_URL}") center/cover no-repeat`;
+      ph.style.color = 'transparent';
+    } else {
+      ph.style.background = 'radial-gradient(circle at 50% 42%, #9e0000, #4a0004 55%, #120304)';
+      ph.style.color = 'rgba(255,228,92,.8)';
+    }
+  }
+}
 function openCustomCard(){
-  CC_IMG_B64 = '';
+  CC_IMG_B64 = ''; CC_IMG_URL = '';
   document.getElementById('ccHeadline').value = '';
   document.getElementById('ccTag').value = 'ব্রেকিং';
   document.getElementById('ccSource').value = '';
@@ -2462,13 +2513,19 @@ function openCustomCard(){
   document.getElementById('ccImgLbl').textContent = '📷 ছবি দিন (ঐচ্ছিক — না দিলে ব্রেকিং রাডার ব্যাকড্রপ)';
   document.getElementById('ccHlPrev').classList.add('hide');
   document.getElementById('customModal').classList.remove('hide');
+  updateCustomCardPreview();
 }
 function closeCustomCard(){ document.getElementById('customModal').classList.add('hide'); }
 function pickCustomImg(input){
   const f = input.files && input.files[0];
-  if (!f) { CC_IMG_B64 = ''; document.getElementById('ccImgLbl').textContent = '📷 ছবি দিন (ঐচ্ছিক — না দিলে ব্রেকিং রাডার ব্যাকড্রপ)'; return; }
+  if (!f) { CC_IMG_B64 = ''; CC_IMG_URL = ''; document.getElementById('ccImgLbl').textContent = '📷 ছবি দিন (ঐচ্ছিক — না দিলে ব্রেকিং রাডার ব্যাকড্রপ)'; updateCustomCardPreview(); return; }
   const r = new FileReader();
-  r.onload = () => { CC_IMG_B64 = String(r.result).split(',')[1] || ''; document.getElementById('ccImgLbl').textContent = '✅ ছবি প্রস্তুত: ' + f.name; };
+  r.onload = () => {
+    CC_IMG_URL = String(r.result);
+    CC_IMG_B64 = CC_IMG_URL.split(',')[1] || '';
+    document.getElementById('ccImgLbl').textContent = '✅ ছবি প্রস্তুত: ' + f.name;
+    updateCustomCardPreview();
+  };
   r.readAsDataURL(f);
 }
 async function submitCustomCard(postNow){
