@@ -177,9 +177,30 @@ nav.bottom{
   position:fixed;bottom:0;left:0;right:0;z-index:20;
   background:rgba(20,14,16,.96);backdrop-filter:blur(12px);
   border-top:1px solid var(--line);
-  display:grid;grid-template-columns:repeat(4,1fr);
+  display:grid;grid-template-columns:repeat(5,1fr);
   padding:6px 4px max(8px,env(safe-area-inset-bottom));
 }
+.feed-item{
+  background:var(--surface);border:1px solid var(--line);border-radius:14px;
+  padding:12px;margin-bottom:10px;display:flex;gap:12px;align-items:flex-start;
+}
+.feed-thumb{
+  width:88px;height:88px;border-radius:10px;object-fit:cover;flex-shrink:0;
+  background:var(--surface2);border:1px solid var(--line);
+}
+.feed-thumb.empty{
+  display:flex;align-items:center;justify-content:center;font-size:1.4rem;color:var(--gold);
+  background:radial-gradient(circle,#7f0000,#180506);
+}
+.feed-info{flex:1;min-width:0}
+.feed-info h3{margin:0 0 5px;font-size:.96rem;line-height:1.34;font-weight:700}
+.feed-info p{margin:0 0 7px;font-size:.82rem;color:var(--mute);line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.feed-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.feed-btn{
+  padding:6px 12px;border-radius:9px;font-size:.82rem;font-weight:700;
+  background:var(--maroon);border:1px solid var(--red);color:#fff;
+}
+.feed-btn:disabled{opacity:.5;cursor:not-allowed}
 nav.bottom button{
   display:flex;flex-direction:column;align-items:center;gap:2px;
   padding:6px 4px;border-radius:10px;color:var(--mute);font-size:.74rem;font-weight:600;
@@ -284,6 +305,22 @@ nav.bottom .badge{
       <button class="btn ghost" onclick="loadIssues()">↻ তালিকা রিফ্রেশ</button>
     </div>
     <div id="issueList"></div>
+  </section>
+
+  <!-- TAB 1.5: ALL PUSHED NEWS FEED (local_feed.json) -->
+  <section id="viewFeed" class="hide">
+    <div class="box" style="margin-bottom:12px">
+      <h2>
+        <span>📥 সব সংগৃহীত খবর</span>
+        <span class="pill gold" id="feedCount">0 টি</span>
+      </h2>
+      <p id="feedMeta" style="font-size:.8rem;margin-bottom:10px">লোকাল স্ক্র্যাপার থেকে আসা সব খবর এখানে দেখাবে। যেটি পছন্দ হবে সেটিতেই <b>⚡ কার্ড বানান</b> চাপুন!</p>
+      <div class="btn-row">
+        <select id="feedFilter" onchange="renderFeed()"><option value="">সব সাইট</option></select>
+        <input type="text" id="feedSearch" placeholder="খবর খুঁজুন..." oninput="renderFeed()">
+      </div>
+    </div>
+    <div id="feedList"><p style="text-align:center;color:var(--mute)">লোড হচ্ছে...</p></div>
   </section>
 
   <!-- TAB 2: CONTROL -->
@@ -536,6 +573,10 @@ nav.bottom .badge{
     <span class="ico">📋</span><span>অনুমোদন</span>
     <span class="badge hide" id="pendingBadge">0</span>
   </button>
+  <button data-tab="feed" onclick="switchTab('feed')">
+    <span class="ico">📥</span><span>সব খবর</span>
+    <span class="badge hide" id="feedBadge" style="background:#b45309">0</span>
+  </button>
   <button data-tab="control" onclick="switchTab('control')">
     <span class="ico">⚡</span><span>কন্ট্রোল</span>
   </button>
@@ -703,13 +744,13 @@ function showApp(connected){
     switchTab('approve');
     refreshAll();
   } else {
-    ['viewApprove','viewControl','viewSettings','viewAccount'].forEach(id=>document.getElementById(id).classList.add('hide'));
+    ['viewApprove','viewFeed','viewControl','viewSettings','viewAccount'].forEach(id=>document.getElementById(id).classList.add('hide'));
     document.getElementById('subStatus').textContent = 'কানেক্ট করুন';
   }
 }
 
 function switchTab(name){
-  ['approve','control','settings','account'].forEach(t=>{
+  ['approve','feed','control','settings','account'].forEach(t=>{
     document.getElementById('view' + t[0].toUpperCase() + t.slice(1)).classList.toggle('hide', t !== name);
   });
   document.querySelectorAll('#bottomNav button').forEach(b=>b.classList.toggle('active', b.dataset.tab === name));
@@ -747,7 +788,7 @@ function logout(){
 async function refreshAll(){
   document.getElementById('subStatus').textContent = 'আপডেট হচ্ছে...';
   try {
-    await Promise.all([loadIssues(), loadStatus(), loadConfig(), loadLogo(), loadRuns()]);
+    await Promise.all([loadIssues(), loadLocalFeed(), loadStatus(), loadConfig(), loadLogo(), loadRuns()]);
     document.getElementById('subStatus').textContent = S.mode === 'auto' ? 'অটো মোড চালু' : 'অনুমোদন মোড চালু';
   } catch (e) {
     toast('⚠️ ' + e.message, 3500);
@@ -1382,6 +1423,93 @@ async function applyRecard(){
     toast('❌ ' + e.message, 3800);
   } finally {
     btn.disabled = false; btn.textContent = '✨ কার্ড আপডেট করুন';
+  }
+}
+
+/* All Pushed News Feed (data/local_feed.json) */
+let FEED_ITEMS = [];
+let FEED_SENT = new Set();
+
+async function loadLocalFeed(){
+  const box = document.getElementById('feedList');
+  try {
+    const raw = await api('/contents/data/local_feed.json?ref=main', { accept:'application/vnd.github.raw', raw:true });
+    const data = await raw.json();
+    FEED_ITEMS = (data && data.items) || [];
+    const upd = data && data.updated_at
+      ? 'সর্বশেষ আপডেট: ' + new Date(data.updated_at).toLocaleString('bn-BD',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
+      : 'এখনো লোকাল স্ক্র্যাপার চালানো হয়নি';
+    document.getElementById('feedMeta').textContent = `${upd} · যেটি পছন্দ হবে সেটিতেই "⚡ কার্ড বানান" চাপুন!`;
+    document.getElementById('feedCount').textContent = `${FEED_ITEMS.length} টি`;
+    const fb = document.getElementById('feedBadge');
+    fb.textContent = FEED_ITEMS.length > 99 ? '99+' : FEED_ITEMS.length;
+    fb.classList.toggle('hide', FEED_ITEMS.length === 0);
+
+    // Source filter dropdown
+    const sel = document.getElementById('feedFilter');
+    const prev = sel.value;
+    const sources = [...new Set(FEED_ITEMS.map(x => x.source).filter(Boolean))];
+    sel.innerHTML = `<option value="">সব সাইট (${FEED_ITEMS.length})</option>` + sources.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+    if (sources.includes(prev)) sel.value = prev;
+    renderFeed();
+  } catch (e) {
+    box.innerHTML = `<div class="box empty"><div class="big">📭</div><b>কোনো লোকাল খবর পাওয়া যায়নি</b><p>${esc(e.message)}</p></div>`;
+  }
+}
+
+function renderFeed(){
+  const box = document.getElementById('feedList');
+  const srcF = document.getElementById('feedFilter').value;
+  const q = (document.getElementById('feedSearch').value || '').trim().toLowerCase();
+  const list = FEED_ITEMS.filter(it => {
+    if (srcF && it.source !== srcF) return false;
+    if (q && !(String(it.title||'').toLowerCase().includes(q) || String(it.description||'').toLowerCase().includes(q))) return false;
+    return true;
+  });
+  if (!list.length) {
+    box.innerHTML = `<div class="box empty"><div class="big">🔍</div><b>কোনো খবর মেলেনি</b></div>`;
+    return;
+  }
+  box.innerHTML = list.map((it, idx) => {
+    const rawImg = (it.image && !String(it.image).includes('lh3.googleusercontent.com')) ? it.image : '';
+    const desc = (it.description && !String(it.description).toLowerCase().includes('comprehensive up-to-date news coverage')) ? it.description : '';
+    const dt = it.published ? new Date(it.published).toLocaleString('bn-BD',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}) : '';
+    const sent = FEED_SENT.has(it.link);
+    return `
+      <div class="feed-item">
+        ${rawImg
+          ? `<img class="feed-thumb" src="${esc(rawImg)}" alt="" loading="lazy" onerror="this.outerHTML='<div class=&quot;feed-thumb empty&quot;>📰</div>'">`
+          : `<div class="feed-thumb empty">📰</div>`}
+        <div class="feed-info">
+          <h3>${esc(it.title)}</h3>
+          ${desc ? `<p>${esc(desc)}</p>` : ''}
+          <div class="news-meta" style="margin-bottom:8px;font-size:.76rem">
+            <span class="pill gold">${esc(it.source || 'News')}</span>
+            ${dt ? `<span>🕒 ${esc(dt)}</span>` : ''}
+          </div>
+          <div class="feed-actions">
+            <button type="button" class="feed-btn" ${sent?'disabled':''} onclick="makeCardFromFeed(${idx}, this, ${JSON.stringify(it.link).replace(/"/g,'&quot;')})">${sent?'⏳ তৈরি হচ্ছে...':'⚡ কার্ড বানান'}</button>
+            <a href="${esc(it.link)}" target="_blank" rel="noopener" style="font-size:.82rem">মূল খবর ↗</a>
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+async function makeCardFromFeed(idx, btn, link){
+  if (!link) return;
+  btn.disabled = true; btn.textContent = '⏳ তৈরি হচ্ছে...';
+  try {
+    await api('/actions/workflows/make-card.yml/dispatches', {
+      method: 'POST',
+      body: JSON.stringify({ ref:'main', inputs:{ news_link: link } })
+    });
+    FEED_SENT.add(link);
+    toast('🚀 কার্ড তৈরি শুরু হয়েছে! ~৪০ সেকেন্ডে অনুমোদন ও Telegram-এ আসবে।', 3800);
+    setTimeout(loadRuns, 3000);
+  } catch (e) {
+    btn.disabled = false; btn.textContent = '⚡ কার্ড বানান';
+    toast('❌ ' + e.message, 3500);
   }
 }
 
