@@ -211,6 +211,31 @@ nav.bottom .badge{
 .empty .big{font-size:2.4rem;margin-bottom:6px}
 .hide{display:none!important}
 .logo-prev{max-height:70px;border-radius:8px;background:#fff;padding:6px;margin-bottom:8px;display:block}
+/* Modal Editor */
+.modal-bg{
+  position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.84);
+  backdrop-filter:blur(6px);display:flex;align-items:flex-end;justify-content:center;
+}
+.modal{
+  background:var(--surface);border:1px solid var(--gold);border-radius:20px 20px 0 0;
+  width:100%;max-width:680px;max-height:92vh;overflow:auto;padding:16px 16px 24px;
+}
+@media(min-width:680px){.modal-bg{align-items:center;padding:16px}.modal{border-radius:20px}}
+.modal h2{margin:0 0 12px;display:flex;justify-content:space-between;align-items:center;font-size:1.05rem}
+.crop-stage{
+  position:relative;background:#080607;border:1px solid var(--line);border-radius:12px;
+  overflow:hidden;margin-bottom:12px;display:flex;align-items:center;justify-content:center;min-height:180px;
+}
+.crop-stage canvas{max-width:100%;max-height:300px;display:block}
+.slider-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin-bottom:12px}
+.slider-row label{display:flex;justify-content:space-between;font-size:.82rem;color:#eadcdf;margin-bottom:2px}
+.slider-row input[type=range]{width:100%;accent-color:var(--red)}
+.quick-crops{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px}
+.quick-crops button{
+  background:var(--surface2);border:1px solid var(--line);border-radius:9px;
+  padding:6px 4px;font-size:.75rem;font-weight:600;color:#eadcdf;
+}
+.quick-crops button:active{border-color:var(--gold)}
 </style>
 </head>
 <body>
@@ -361,6 +386,14 @@ nav.bottom .badge{
         <input type="text" id="cfgHash" placeholder="#DhakaRadar #BangladeshNews">
       </label>
 
+      <div class="src-item" style="margin-bottom:12px;padding:8px 0;border-top:1px solid rgba(255,255,255,.06);border-bottom:1px solid rgba(255,255,255,.06)">
+        <div class="src-info">
+          <b>বিস্তারিত বিবরণ (Description)</b>
+          <small>আর্টিকেল থেকে সংক্ষিপ্ত বিবরণ ক্যাপশনে যোগ করবে</small>
+        </div>
+        <button type="button" class="toggle on" id="tglDesc" onclick="toggleDesc(this)"></button>
+      </div>
+
       <div class="btn-row">
         <label class="field">
           <span>দিনে সর্বোচ্চ পোস্ট</span>
@@ -438,6 +471,48 @@ nav.bottom .badge{
 </nav>
 
 <div id="toast"></div>
+
+<!-- CARD CROP / PHOTO / CAPTION EDITOR MODAL -->
+<div class="modal-bg hide" id="editModal" onclick="if(event.target===this)closeEditor()">
+  <div class="modal">
+    <h2>
+      <span>✂️ ছবি ক্রপ / বদলান / ক্যাপশন</span>
+      <button type="button" class="hbtn" onclick="closeEditor()">✕ বন্ধ</button>
+    </h2>
+    <div class="crop-stage">
+      <canvas id="cropCanvas"></canvas>
+      <div id="cropHint" class="news-img-loading hide">মূল ছবি পাওয়া যায়নি — নিচে থেকে নতুন ছবি আপলোড করুন</div>
+    </div>
+    <div class="btn-row" style="margin-bottom:10px">
+      <label class="btn maroon" style="margin:0;cursor:pointer">
+        📷 নতুন ছবি দিন
+        <input type="file" id="inEditPhoto" accept="image/jpeg,image/png,image/webp" class="hide" onchange="loadEditPhotoFile(this)">
+      </label>
+      <button type="button" class="btn ghost" onclick="setCrop(0,0,0,0)">↺ ক্রপ রিসেট</button>
+    </div>
+    <div class="quick-crops">
+      <button type="button" onclick="setCrop(0,12,0,0)">নিচ বাদ</button>
+      <button type="button" onclick="setCrop(12,0,0,0)">উপর বাদ</button>
+      <button type="button" onclick="setCrop(0,12,0,12)">ডান-নিচ বাদ</button>
+      <button type="button" onclick="setCrop(8,8,8,8)">চারপাশ বাদ</button>
+    </div>
+    <div class="slider-grid">
+      <div class="slider-row"><label><span>উপর থেকে</span><b id="vCT">0%</b></label><input type="range" id="cTop" min="0" max="35" value="0" oninput="renderCropPreview()"></div>
+      <div class="slider-row"><label><span>নিচ থেকে</span><b id="vCB">0%</b></label><input type="range" id="cBot" min="0" max="35" value="0" oninput="renderCropPreview()"></div>
+      <div class="slider-row"><label><span>বাম থেকে</span><b id="vCL">0%</b></label><input type="range" id="cLeft" min="0" max="35" value="0" oninput="renderCropPreview()"></div>
+      <div class="slider-row"><label><span>ডান থেকে</span><b id="vCR">0%</b></label><input type="range" id="cRight" min="0" max="35" value="0" oninput="renderCropPreview()"></div>
+    </div>
+    <label class="field">
+      <span>✏️ Facebook ক্যাপশন (শিরোনাম + বিবরণ + সূত্র)</span>
+      <textarea id="inEditCap" rows="5"></textarea>
+    </label>
+    <div class="btn-row">
+      <button type="button" class="btn ghost" id="btnSaveCapOnly" onclick="saveCaptionOnly()">💾 শুধু ক্যাপশন সেভ</button>
+      <button type="button" class="btn gold" id="btnApplyRecard" onclick="applyRecard()">✨ কার্ড আপডেট করুন</button>
+    </div>
+    <small style="display:block;color:var(--mute);margin-top:8px;font-size:.76rem">নোট: কার্ড আপডেট করলে ছবিটি আবার রেন্ডার হয়ে ~৩০–৪৫ সেকেন্ডের মধ্যে নতুন কার্ড দেখাবে।</small>
+  </div>
+</div>
 
 <script>
 const PRESETS = [
@@ -645,6 +720,7 @@ async function loadIssues(){
             ${hasApprove ? `<span class="pill ok">পোস্ট হচ্ছে...</span>` : ''}
           </div>
           ${cap ? `<div class="news-cap">${esc(cap)}</div>` : ''}
+          <button class="btn ghost" style="margin-bottom:8px;padding:9px 12px;font-size:.88rem" onclick="openEditor(${it.number})">✂️ ছবি ক্রপ / বদলান / ক্যাপশন এডিট</button>
           <div class="btn-row">
             <button class="btn green" ${hasApprove?'disabled':''} onclick="reviewIssue(${it.number},'approve')">✅ পোস্ট করুন</button>
             <button class="btn red" onclick="reviewIssue(${it.number},'reject')">❌ বাদ দিন</button>
@@ -815,6 +891,7 @@ async function loadConfig(){
   document.getElementById('cfgSite').value = c.site_text || '';
   document.getElementById('cfgTag').value = c.card_tag || '';
   document.getElementById('cfgHash').value = c.hashtags || '';
+  document.getElementById('tglDesc').classList.toggle('on', c.include_description !== false);
   document.getElementById('cfgMaxDay').value = c.max_posts_per_day ?? 12;
   document.getElementById('cfgMaxRun').value = c.max_cards_per_run ?? 3;
   renderSwatches();
@@ -843,6 +920,13 @@ function renderSources(){
       <button type="button" class="toggle ${on?'on':''}" aria-label="${esc(src.name)}" onclick="toggleSource('${esc(src.id)}',this)"></button>
     </div>`;
   }).join('');
+}
+
+function toggleDesc(el){
+  if (!S.cfg) return;
+  const on = !(S.cfg.include_description !== false);
+  S.cfg.include_description = on;
+  el.classList.toggle('on', on);
 }
 
 function toggleSource(id, el){
@@ -934,6 +1018,170 @@ async function removeLogo(){
     loadLogo();
   } catch (e) {
     toast('❌ ' + e.message, 3500);
+  }
+}
+
+/* Card Photo Crop / Replace / Caption Editor */
+let ED = { num: null, issue: null, fname: '', img: null, changedImg: false };
+
+async function openEditor(num){
+  const it = S.issues.find(i => i.number === num);
+  if (!it) return;
+  ED = { num, issue: it, fname: '', img: null, changedImg: false };
+  const body = it.body || '';
+  const imgMatch = body.match(/blob\/cards\/cards\/([^?)"\s]+)/);
+  ED.fname = imgMatch ? imgMatch[1] : '';
+  const capMatch = body.match(/```\r?\n([\s\S]*?)\r?\n```/);
+  document.getElementById('inEditCap').value = capMatch ? capMatch[1].trim() : '';
+  setCrop(0,0,0,0);
+  document.getElementById('cropCanvas').classList.add('hide');
+  document.getElementById('cropHint').classList.remove('hide');
+  document.getElementById('cropHint').textContent = 'মূল ছবি লোড হচ্ছে...';
+  document.getElementById('editModal').classList.remove('hide');
+
+  // Try loading raw-{base}.jpg/.webp/.png from cards branch
+  if (ED.fname) {
+    const base = ED.fname.replace(/\.[^.]+$/, '');
+    const tries = [`raw-${base}.jpg`, `raw-${base}.webp`, `raw-${base}.png`, `raw-${base}.avif`];
+    for (const rf of tries) {
+      try {
+        const res = await api(`/contents/cards/${encodeURIComponent(rf)}?ref=cards`, {
+          accept: 'application/vnd.github.raw', raw: true
+        });
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const im = new Image();
+        im.onload = () => { ED.img = im; document.getElementById('cropHint').classList.add('hide'); document.getElementById('cropCanvas').classList.remove('hide'); renderCropPreview(); };
+        im.src = url;
+        return;
+      } catch {}
+    }
+  }
+  document.getElementById('cropHint').textContent = 'এই পুরোনো কার্ডের মূল ছবি সংরক্ষিত নেই — "📷 নতুন ছবি দিন" চাপুন অথবা শুধু ক্যাপশন এডিট করুন।';
+}
+
+function closeEditor(){
+  document.getElementById('editModal').classList.add('hide');
+  ED = { num: null, issue: null, fname: '', img: null, changedImg: false };
+}
+
+function setCrop(t,b,l,r){
+  document.getElementById('cTop').value = t;
+  document.getElementById('cBot').value = b;
+  document.getElementById('cLeft').value = l;
+  document.getElementById('cRight').value = r;
+  renderCropPreview();
+}
+
+function renderCropPreview(){
+  const t = +document.getElementById('cTop').value;
+  const b = +document.getElementById('cBot').value;
+  const l = +document.getElementById('cLeft').value;
+  const r = +document.getElementById('cRight').value;
+  document.getElementById('vCT').textContent = t + '%';
+  document.getElementById('vCB').textContent = b + '%';
+  document.getElementById('vCL').textContent = l + '%';
+  document.getElementById('vCR').textContent = r + '%';
+  if (!ED.img) return;
+  const cv = document.getElementById('cropCanvas');
+  const ctx = cv.getContext('2d');
+  const sx = Math.round(ED.img.width * l / 100);
+  const sy = Math.round(ED.img.height * t / 100);
+  const sw = Math.max(20, Math.round(ED.img.width * (100 - l - r) / 100));
+  const sh = Math.max(20, Math.round(ED.img.height * (100 - t - b) / 100));
+  cv.width = sw; cv.height = sh;
+  ctx.drawImage(ED.img, sx, sy, sw, sh, 0, 0, sw, sh);
+}
+
+function loadEditPhotoFile(input){
+  const f = input.files && input.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    const im = new Image();
+    im.onload = () => {
+      ED.img = im; ED.changedImg = true;
+      setCrop(0,0,0,0);
+      document.getElementById('cropHint').classList.add('hide');
+      document.getElementById('cropCanvas').classList.remove('hide');
+      renderCropPreview();
+    };
+    im.src = r.result;
+  };
+  r.readAsDataURL(f);
+  input.value = '';
+}
+
+function _replaceCaptionInBody(body, newCap){
+  if (/```\r?\n[\s\S]*?\r?\n```/.test(body || '')) {
+    return body.replace(/```\r?\n[\s\S]*?\r?\n```/, '```\n' + newCap + '\n```');
+  }
+  return (body || '') + '\n\n**Facebook-এ যে লেখা যাবে:**\n```\n' + newCap + '\n```';
+}
+
+async function saveCaptionOnly(){
+  if (!ED.issue) return;
+  const btn = document.getElementById('btnSaveCapOnly');
+  btn.disabled = true;
+  try {
+    const newCap = document.getElementById('inEditCap').value.trim();
+    const newBody = _replaceCaptionInBody(ED.issue.body || '', newCap);
+    await api(`/issues/${ED.num}`, { method:'PATCH', body: JSON.stringify({body: newBody}) });
+    ED.issue.body = newBody;
+    toast('✅ ক্যাপশন সেভ হয়েছে!');
+    closeEditor();
+    loadIssues();
+  } catch (e) {
+    toast('❌ ' + e.message, 3500);
+  } finally { btn.disabled = false; }
+}
+
+async function applyRecard(){
+  if (!ED.issue) return;
+  const newCap = document.getElementById('inEditCap').value.trim();
+  const hasCrop = (+document.getElementById('cTop').value + +document.getElementById('cBot').value + +document.getElementById('cLeft').value + +document.getElementById('cRight').value) > 0;
+  if (!ED.img || (!ED.changedImg && !hasCrop)) {
+    return saveCaptionOnly();
+  }
+  const btn = document.getElementById('btnApplyRecard');
+  btn.disabled = true; btn.textContent = 'আপলোড হচ্ছে...';
+  try {
+    // Save edited caption first
+    const newBody = _replaceCaptionInBody(ED.issue.body || '', newCap);
+    await api(`/issues/${ED.num}`, { method:'PATCH', body: JSON.stringify({body: newBody}) });
+    // Export cropped canvas JPEG (resized gently if huge)
+    const srcCv = document.getElementById('cropCanvas');
+    let outCv = srcCv;
+    if (srcCv.width > 1600) {
+      outCv = document.createElement('canvas');
+      const s = 1600 / srcCv.width;
+      outCv.width = 1600; outCv.height = Math.round(srcCv.height * s);
+      outCv.getContext('2d').drawImage(srcCv, 0, 0, outCv.width, outCv.height);
+    }
+    const dataUrl = outCv.toDataURL('image/jpeg', 0.92);
+    const b64 = dataUrl.split(',')[1];
+    // Upload custom-{num}.jpg to cards branch
+    let sha;
+    try {
+      const ex = await api(`/contents/cards/custom-${ED.num}.jpg?ref=cards`);
+      sha = ex.sha;
+    } catch {}
+    const putBody = { message: `Custom photo for #${ED.num}`, content: b64, branch: 'cards' };
+    if (sha) putBody.sha = sha;
+    await api(`/contents/cards/custom-${ED.num}.jpg`, { method:'PUT', body: JSON.stringify(putBody) });
+    // Trigger recard.yml
+    await api('/actions/workflows/recard.yml/dispatches', {
+      method: 'POST',
+      body: JSON.stringify({ ref:'main', inputs:{ issue_number: String(ED.num) } })
+    });
+    if (ED.fname) delete S.imgUrls[ED.fname];
+    toast('✨ কার্ড আপডেট শুরু হয়েছে! ৩০–৪৫ সেকেন্ড পর রিফ্রেশ করুন।', 4000);
+    closeEditor();
+    setTimeout(loadRuns, 2500);
+  } catch (e) {
+    toast('❌ ' + e.message, 3800);
+  } finally {
+    btn.disabled = false; btn.textContent = '✨ কার্ড আপডেট করুন';
   }
 }
 
