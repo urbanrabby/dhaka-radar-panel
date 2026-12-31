@@ -207,14 +207,52 @@ nav.bottom{
 .sel-chk{
   width:20px;height:20px;accent-color:var(--red);cursor:pointer;flex-shrink:0;margin-top:2px;
 }
-.bulk-bar{
-  display:flex;gap:8px;align-items:center;margin-bottom:10px;
+/* Long-press Native Selection Mode (v13) */
+.news-card,.feed-item{
+  position:relative;transition:transform .12s,border-color .15s,background .15s,box-shadow .15s;
+  user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
 }
-.bulk-bar .btn{padding:8px 10px;font-size:.82rem}
-.card-check-row{
-  display:flex;align-items:center;gap:8px;padding:8px 12px;
-  background:var(--surface2);border-bottom:1px solid var(--line);font-size:.82rem;color:var(--mute);
+.news-card.selected,.feed-item.selected{
+  border-color:var(--gold)!important;
+  background:linear-gradient(180deg,rgba(127,0,0,.34),var(--surface))!important;
+  box-shadow:0 0 0 2px rgba(255,228,92,.48),0 10px 26px rgba(0,0,0,.45);
+  transform:scale(.986);
 }
+.sel-tick{
+  position:absolute;top:10px;left:10px;z-index:8;
+  width:28px;height:28px;border-radius:50%;
+  background:rgba(14,11,12,.84);border:2px solid rgba(255,255,255,.72);
+  color:transparent;display:none;align-items:center;justify-content:center;
+  font-size:.95rem;font-weight:800;box-shadow:0 3px 10px rgba(0,0,0,.55);
+  transition:background .15s,border-color .15s,color .15s,transform .15s;
+}
+body.sel-mode .sel-tick{display:flex}
+.selected .sel-tick{
+  background:var(--gold);border-color:#fff;color:#1a0d0e;transform:scale(1.08);
+}
+body.sel-mode .news-card button,body.sel-mode .news-card a,
+body.sel-mode .feed-item button,body.sel-mode .feed-item a{
+  pointer-events:none;opacity:.42;
+}
+#selFloatBar{
+  position:fixed;left:12px;right:12px;bottom:76px;z-index:45;
+  max-width:720px;margin:0 auto;
+  background:linear-gradient(135deg,#2a080c,#181214);
+  border:1.5px solid var(--gold);border-radius:18px;
+  padding:10px 12px;display:flex;align-items:center;gap:8px;
+  box-shadow:0 12px 36px rgba(0,0,0,.74);
+  transform:translateY(140%);opacity:0;pointer-events:none;
+  transition:transform .22s cubic-bezier(.22,1,.36,1),opacity .2s;
+}
+#selFloatBar.show{transform:translateY(0);opacity:1;pointer-events:auto}
+#selFloatBar .sf-count{flex:1;font-weight:700;font-size:.95rem;color:var(--gold);white-space:nowrap}
+#selFloatBar .sf-btn{
+  padding:8px 13px;border-radius:11px;font-weight:700;font-size:.84rem;
+  background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.16);
+  white-space:nowrap;
+}
+#selFloatBar .sf-btn.del{background:var(--red);border-color:#ff5252;color:#fff}
+#selFloatBar .sf-btn:disabled{opacity:.45}
 nav.bottom button{
   display:flex;flex-direction:column;align-items:center;gap:2px;
   padding:6px 4px;border-radius:10px;color:var(--mute);font-size:.74rem;font-weight:600;
@@ -314,14 +352,11 @@ nav.bottom .badge{
 
   <!-- TAB 1: PENDING APPROVALS -->
   <section id="viewApprove" class="hide">
-    <div class="btn-row" style="margin-bottom:10px">
+    <div class="btn-row" style="margin-bottom:8px">
       <button class="btn maroon" onclick="triggerWorkflow('run.yml','নতুন কার্ড বানানো শুরু হয়েছে!')">⚡ এখনই কার্ড বানান</button>
-      <button class="btn ghost" onclick="loadIssues()">↻ তালিকা রিফ্রেশ</button>
+      <button class="btn ghost" onclick="enterSelMode('issue')">☑️ সিলেক্ট</button>
     </div>
-    <div class="bulk-bar hide" id="issueBulkBar">
-      <button type="button" class="btn ghost" onclick="toggleSelectAllIssues()" id="btnSelAllIssues">☑️ সব সিলেক্ট</button>
-      <button type="button" class="btn red" onclick="bulkDeleteIssues()" id="btnBulkDelIssues" disabled>🗑️ নির্বাচিত ডিলিট (0)</button>
-    </div>
+    <p id="issueHint" style="font-size:.76rem;color:var(--mute);margin:0 0 10px;text-align:center">টিপ: যেকোনো কার্ডে চেপে ধরে (Long press) একাধিক সিলেক্ট করুন</p>
     <div id="issueList"></div>
   </section>
 
@@ -332,16 +367,15 @@ nav.bottom .badge{
         <span>📥 সব সংগৃহীত খবর</span>
         <span class="pill gold" id="feedCount">0 টি</span>
       </h2>
-      <p id="feedMeta" style="font-size:.8rem;margin-bottom:10px">লোকাল স্ক্র্যাপার থেকে আসা সব খবর এখানে দেখাবে। যেটি পছন্দ হবে সেটিতেই <b>⚡ কার্ড বানান</b> চাপুন!</p>
+      <p id="feedMeta" style="font-size:.8rem;margin-bottom:10px">যেকোনো খবরে চেপে ধরে (Long press) একসাথে অনেকগুলো ডিলিট করুন!</p>
       <div class="btn-row">
         <select id="feedFilter" onchange="renderFeed()"><option value="">সব সাইট</option></select>
         <input type="text" id="feedSearch" placeholder="খবর খুঁজুন..." oninput="renderFeed()">
       </div>
-      <div class="bulk-bar" style="margin-top:10px;margin-bottom:0">
-        <button type="button" class="btn ghost" onclick="toggleSelectAllFeed()" id="btnSelAllFeed">☑️ সব সিলেক্ট</button>
-        <button type="button" class="btn red" onclick="bulkDeleteFeed()" id="btnBulkDelFeed" disabled>🗑️ নির্বাচিত মুছুন (0)</button>
+      <div class="btn-row" style="margin-top:10px">
+        <button type="button" class="btn ghost" style="padding:8px 10px;font-size:.82rem" onclick="enterSelMode('feed')">☑️ সিলেক্ট মোড</button>
+        <button type="button" class="btn red" style="padding:8px 10px;font-size:.82rem" onclick="clearAllFeed()">🧹 সব ক্লিয়ার</button>
       </div>
-      <button type="button" class="btn ghost" style="margin-top:8px;padding:7px 12px;font-size:.8rem;color:#fda4af" onclick="clearAllFeed()">🧹 সব খবর একসাথে ক্লিয়ার করুন</button>
     </div>
     <div id="feedList"><p style="text-align:center;color:var(--mute)">লোড হচ্ছে...</p></div>
   </section>
@@ -613,6 +647,14 @@ nav.bottom .badge{
 
 <div id="toast"></div>
 
+<!-- FLOATING LONG-PRESS BULK ACTION BAR (v13) -->
+<div id="selFloatBar">
+  <button type="button" class="sf-btn" onclick="exitSelMode()" title="বাতিল">✕</button>
+  <div class="sf-count" id="sfCount">0 টি সিলেক্ট</div>
+  <button type="button" class="sf-btn" id="sfAllBtn" onclick="toggleSelAllActive()">সব</button>
+  <button type="button" class="sf-btn del" id="sfDelBtn" onclick="bulkDeleteActive()" disabled>🗑️ ডিলিট</button>
+</div>
+
 <!-- CARD CROP / PHOTO / CAPTION EDITOR MODAL -->
 <div class="modal-bg hide" id="editModal" onclick="if(event.target===this)closeEditor()">
   <div class="modal">
@@ -773,6 +815,7 @@ function showApp(connected){
 }
 
 function switchTab(name){
+  exitSelMode();
   ['approve','feed','control','settings','account'].forEach(t=>{
     document.getElementById('view' + t[0].toUpperCase() + t.slice(1)).classList.toggle('hide', t !== name);
   });
@@ -812,7 +855,7 @@ async function refreshAll(){
   document.getElementById('subStatus').textContent = 'আপডেট হচ্ছে...';
   try {
     await Promise.all([loadIssues(), loadLocalFeed(), loadStatus(), loadConfig(), loadLogo(), loadRuns()]);
-    document.getElementById('subStatus').textContent = S.mode === 'auto' ? 'অটো মোড চালু' : 'অনুমোদন মোড চালু';
+    document.getElementById('subStatus').textContent = (S.mode === 'auto' ? 'অটো মোড চালু' : 'অনুমোদন মোড চালু') + ' · v13';
   } catch (e) {
     toast('⚠️ ' + e.message, 3500);
     document.getElementById('subStatus').textContent = 'রিফ্রেশ ব্যর্থ';
@@ -829,8 +872,9 @@ async function loadIssues(){
   badge.classList.toggle('hide', S.issues.length === 0);
   document.getElementById('stPending').textContent = `${S.issues.length} টি`;
   ISSUE_SEL = new Set([...ISSUE_SEL].filter(n => S.issues.some(i => i.number === n)));
-  document.getElementById('issueBulkBar').classList.toggle('hide', S.issues.length === 0);
-  _updateIssueBulkUI();
+  const ih = document.getElementById('issueHint');
+  if (ih) ih.classList.toggle('hide', S.issues.length === 0);
+  _syncFloatBar();
 
   if (!S.issues.length) {
     list.innerHTML = `<div class="box empty"><div class="big">🎉</div><b>কোনো অপেক্ষমাণ কার্ড নেই</b><p style="margin-top:6px">নতুন খবর দেখতে ওপরে "⚡ এখনই কার্ড বানান" চাপুন।</p></div>`;
@@ -854,11 +898,8 @@ async function loadIssues(){
     const isSafety = (it.labels||[]).some(l=>l.name==='safety-review') || body.includes('সেফটি রিভিউ');
     const isAI = body.includes('AI রিরাইট');
     return `
-      <article class="news-card" id="issue-${it.number}" ${isSafety?'style="border-color:#d97706"':''}>
-        <label class="card-check-row">
-          <input type="checkbox" class="sel-chk" ${ISSUE_SEL.has(it.number)?'checked':''} onchange="toggleIssueSel(${it.number},this.checked)">
-          <span>#${it.number} সিলেক্ট করুন</span>
-        </label>
+      <article class="news-card ${ISSUE_SEL.has(it.number)?'selected':''}" id="issue-${it.number}" data-seltype="issue" data-selkey="${it.number}" ${isSafety?'style="border-color:#d97706"':''}>
+        <div class="sel-tick">✓</div>
         <div class="news-img-wrap" id="imgwrap-${it.number}" data-fname="${esc(fname)}">
           <div class="news-img-loading">🖼️ ছবি লোড হচ্ছে...</div>
         </div>
@@ -974,8 +1015,8 @@ async function bulkDeleteIssues(){
   const nums = [...ISSUE_SEL];
   if (!nums.length) return;
   if (!confirm(`নির্বাচিত ${nums.length}টি কার্ড ও তাদের ছবি GitHub থেকে স্থায়ীভাবে মুছে ফেলবেন?`)) return;
-  const delBtn = document.getElementById('btnBulkDelIssues');
-  delBtn.disabled = true; delBtn.textContent = `মুছছে (${nums.length})...`;
+  const delBtn = document.getElementById('sfDelBtn');
+  if (delBtn) { delBtn.disabled = true; delBtn.textContent = `মুছছে (${nums.length})...`; }
   let done = 0;
   for (const num of nums) {
     try {
@@ -1007,8 +1048,7 @@ async function bulkDeleteIssues(){
   badge.textContent = S.issues.length;
   badge.classList.toggle('hide', S.issues.length === 0);
   document.getElementById('stPending').textContent = `${S.issues.length} টি`;
-  document.getElementById('issueBulkBar').classList.toggle('hide', S.issues.length === 0);
-  _updateIssueBulkUI();
+  _syncFloatBar();
   if (!S.issues.length) loadIssues();
   toast(`🗑️ ${done}টি কার্ড GitHub থেকে মুছে ফেলা হয়েছে!`, 3200);
 }
@@ -1634,8 +1674,8 @@ async function bulkDeleteFeed(){
   if (!confirm(`নির্বাচিত ${cnt}টি খবর তালিকা ও GitHub থেকে মুছে ফেলবেন?`)) return;
   const prev = FEED_ITEMS;
   FEED_ITEMS = FEED_ITEMS.filter(it => !FEED_SEL.has(it.link));
-  const delBtn = document.getElementById('btnBulkDelFeed');
-  delBtn.disabled = true; delBtn.textContent = 'মুছছে...';
+  const delBtn = document.getElementById('sfDelBtn');
+  if (delBtn) { delBtn.disabled = true; delBtn.textContent = 'মুছছে...'; }
   try {
     await _persistLocalFeed(`Bulk delete ${cnt} items from local_feed.json`);
     FEED_SEL.clear();
@@ -1673,8 +1713,8 @@ function renderFeed(){
     const checked = FEED_SEL.has(it.link);
     const linkArg = JSON.stringify(it.link).replace(/"/g,'&quot;');
     return `
-      <div class="feed-item">
-        <input type="checkbox" class="sel-chk" ${checked?'checked':''} onchange="toggleFeedSel(${linkArg},this.checked)">
+      <div class="feed-item ${checked?'selected':''}" data-seltype="feed" data-selkey="${esc(it.link)}">
+        <div class="sel-tick">✓</div>
         ${rawImg
           ? `<img class="feed-thumb" src="${esc(rawImg)}" alt="" loading="lazy" onerror="this.outerHTML='<div class=&quot;feed-thumb empty&quot;>📰</div>'">`
           : `<div class="feed-thumb empty">📰</div>`}
@@ -1742,6 +1782,125 @@ async function makeCardFromFeed(idx, btn, link){
     toast('❌ ' + e.message, 3500);
   }
 }
+
+/* Long-Press Native Selection Mode (WhatsApp / Google Photos style, v13) */
+let SEL_MODE = ''; // '' | 'issue' | 'feed'
+let _lpTimer = null;
+let _lpMoved = false;
+let _lpStartX = 0, _lpStartY = 0;
+let _lpTriggered = false;
+
+function enterSelMode(type, initialKey){
+  SEL_MODE = type;
+  document.body.classList.add('sel-mode');
+  if (initialKey !== undefined && initialKey !== null) {
+    if (type === 'issue') ISSUE_SEL.add(Number(initialKey));
+    else FEED_SEL.add(String(initialKey));
+  }
+  _paintSelection();
+  _syncFloatBar();
+}
+function exitSelMode(){
+  SEL_MODE = '';
+  ISSUE_SEL.clear();
+  FEED_SEL.clear();
+  document.body.classList.remove('sel-mode');
+  document.querySelectorAll('.selected').forEach(el => el.classList.remove('selected'));
+  _syncFloatBar();
+}
+function _paintSelection(){
+  document.querySelectorAll('[data-seltype]').forEach(el => {
+    const t = el.dataset.seltype;
+    const k = el.dataset.selkey;
+    const isSel = (t === 'issue') ? ISSUE_SEL.has(Number(k)) : FEED_SEL.has(k);
+    el.classList.toggle('selected', isSel);
+  });
+}
+function _syncFloatBar(){
+  const bar = document.getElementById('selFloatBar');
+  if (!bar) return;
+  if (!SEL_MODE) { bar.classList.remove('show'); return; }
+  const cnt = SEL_MODE === 'issue' ? ISSUE_SEL.size : FEED_SEL.size;
+  const total = SEL_MODE === 'issue' ? S.issues.length : FEED_VISIBLE.length;
+  document.getElementById('sfCount').textContent = `${cnt} টি সিলেক্ট`;
+  document.getElementById('sfDelBtn').disabled = cnt === 0;
+  document.getElementById('sfDelBtn').textContent = `🗑️ ডিলিট (${cnt})`;
+  document.getElementById('sfAllBtn').textContent = (total > 0 && cnt === total) ? 'কোনোটি নয়' : 'সব';
+  bar.classList.add('show');
+}
+function toggleSelAllActive(){
+  if (SEL_MODE === 'issue') {
+    if (ISSUE_SEL.size === S.issues.length) ISSUE_SEL.clear();
+    else S.issues.forEach(i => ISSUE_SEL.add(i.number));
+  } else if (SEL_MODE === 'feed') {
+    const allVis = FEED_VISIBLE.length > 0 && FEED_VISIBLE.every(it => FEED_SEL.has(it.link));
+    if (allVis) FEED_VISIBLE.forEach(it => FEED_SEL.delete(it.link));
+    else FEED_VISIBLE.forEach(it => FEED_SEL.add(it.link));
+  }
+  _paintSelection();
+  _syncFloatBar();
+}
+async function bulkDeleteActive(){
+  if (SEL_MODE === 'issue') {
+    await bulkDeleteIssues();
+    exitSelMode();
+  } else if (SEL_MODE === 'feed') {
+    await bulkDeleteFeed();
+    exitSelMode();
+  }
+}
+function _toggleKey(type, key){
+  if (type === 'issue') {
+    const n = Number(key);
+    if (ISSUE_SEL.has(n)) ISSUE_SEL.delete(n); else ISSUE_SEL.add(n);
+  } else {
+    if (FEED_SEL.has(key)) FEED_SEL.delete(key); else FEED_SEL.add(key);
+  }
+  _paintSelection();
+  _syncFloatBar();
+}
+
+// Long-press pointer gestures (works on Android, iPhone & Desktop mouse!)
+document.addEventListener('pointerdown', e => {
+  const card = e.target.closest('[data-seltype]');
+  if (!card || SEL_MODE) return;
+  if (e.button && e.button !== 0) return;
+  _lpMoved = false;
+  _lpTriggered = false;
+  _lpStartX = e.clientX;
+  _lpStartY = e.clientY;
+  clearTimeout(_lpTimer);
+  _lpTimer = setTimeout(() => {
+    if (_lpMoved) return;
+    _lpTriggered = true;
+    try { if (navigator.vibrate) navigator.vibrate(25); } catch {}
+    enterSelMode(card.dataset.seltype, card.dataset.selkey);
+  }, 420);
+}, { passive: true });
+document.addEventListener('pointermove', e => {
+  if (!_lpTimer) return;
+  if (Math.hypot(e.clientX - _lpStartX, e.clientY - _lpStartY) > 10) {
+    _lpMoved = true;
+    clearTimeout(_lpTimer);
+    _lpTimer = null;
+  }
+}, { passive: true });
+['pointerup','pointercancel','pointerleave'].forEach(ev => {
+  document.addEventListener(ev, () => { clearTimeout(_lpTimer); _lpTimer = null; }, { passive: true });
+});
+document.addEventListener('click', e => {
+  if (_lpTriggered) { _lpTriggered = false; e.preventDefault(); e.stopPropagation(); return; }
+  if (!SEL_MODE) return;
+  const card = e.target.closest(`[data-seltype="${SEL_MODE}"]`);
+  if (card) {
+    e.preventDefault();
+    e.stopPropagation();
+    _toggleKey(card.dataset.seltype, card.dataset.selkey);
+  }
+}, true);
+document.addEventListener('contextmenu', e => {
+  if (e.target.closest('[data-seltype]')) e.preventDefault();
+});
 
 /* Boot */
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{});
