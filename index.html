@@ -307,6 +307,12 @@ nav.bottom .badge{
       </div>
     </div>
 
+    <div class="box" style="border-color:var(--gold);background:linear-gradient(135deg,rgba(127,0,0,.35),var(--surface))">
+      <h2>🔥 Facebook পিক টাইম (বাংলাদেশ)</h2>
+      <p id="peakStatus" style="color:#fff;font-weight:600;margin-bottom:4px">—</p>
+      <small style="color:var(--mute);line-height:1.5;display:block">পিক সময়: সকাল ০৮:০০–১০:৩০ · দুপুর ১২:৩০–০২:৩০ · সন্ধ্যা ০৫:৩০–০৭:৩০ · রাত ০৮:৩০–১১:৩০</small>
+    </div>
+
     <div class="box">
       <h2>🔄 পোস্ট মোড বদলান</h2>
       <p>নতুন অবস্থায় <b>অনুমোদন মোড</b> রাখা ভালো। ১–২ সপ্তাহ দেখে চাইলে <b>অটো মোড</b> চালু করতে পারেন।</p>
@@ -415,6 +421,38 @@ nav.bottom .badge{
       </div>
 
       <button class="btn gold" id="btnSaveCfg" onclick="saveConfig()">💾 সেটিংস সেভ করুন</button>
+    </div>
+
+    <div class="box" style="border-color:rgba(255,228,92,.45)">
+      <h2>🧠 স্মার্ট ভাইরাল ইঞ্জিন (মানুষের মতো)</h2>
+      <p>কোন খবর কখন পোস্ট হবে, কোনটা বাদ যাবে, আর ক্যাপশন/হ্যাশট্যাগ কেমন হবে—তা মানুষের মতো ঠিক করে।</p>
+      <div class="src-item">
+        <div class="src-info"><b>⏰ স্মার্ট পিক-টাইম শিডিউল</b><small>বাংলাদেশের পিক সময়ে পোস্ট (ব্রেকিং হলে সাথে সাথে)</small></div>
+        <button type="button" class="toggle on" id="tglSched" onclick="toggleBool('smart_schedule',this)"></button>
+      </div>
+      <div class="src-item">
+        <div class="src-info"><b>🚫 চাকরি/বিজ্ঞাপন অটো বাদ</b><small>কম রিচের নিউজ অটোমেটিক স্কিপ করবে</small></div>
+        <button type="button" class="toggle on" id="tglLow" onclick="toggleBool('skip_low_value',this)"></button>
+      </div>
+      <div class="src-item">
+        <div class="src-info"><b>✍️ স্মার্ট ক্যাপশন ও প্রশ্ন (CTA)</b><small>হুক ইমোজি + কমেন্ট বাড়ানোর প্রশ্ন যোগ করবে</small></div>
+        <button type="button" class="toggle on" id="tglCap" onclick="toggleBool('smart_caption',this)"></button>
+      </div>
+      <div class="src-item" style="margin-bottom:12px">
+        <div class="src-info"><b>#️⃣ অটো টপিক হ্যাশট্যাগ</b><small>টপিক অনুযায়ী সেরা ৫–৬টি হ্যাশট্যাগ নিজেই বসাবে</small></div>
+        <button type="button" class="toggle on" id="tglTag" onclick="toggleBool('smart_hashtags',this)"></button>
+      </div>
+      <div class="btn-row">
+        <label class="field">
+          <span>দুই পোস্টের মাঝে বিরতি (মিনিট)</span>
+          <input type="number" id="cfgGap" min="15" max="360">
+        </label>
+        <label class="field">
+          <span>অটো মোডে প্রতি রানে পোস্ট</span>
+          <input type="number" id="cfgAutoRun" min="1" max="3">
+        </label>
+      </div>
+      <button class="btn gold" onclick="saveConfig()">💾 স্মার্ট সেটিংস সেভ করুন</button>
     </div>
 
     <div class="box">
@@ -707,8 +745,10 @@ async function loadIssues(){
     const imgMatch = body.match(/blob\/cards\/cards\/([^?)"\s]+)/);
     const fname = imgMatch ? imgMatch[1] : '';
     const srcMatch = body.match(/\*\*সূত্র:\*\*\s*([^\n*]+)/);
+    const vMatch = body.match(/\*\*ভাইরাল স্কোর:\*\*\s*([^\n*]+)/);
     const linkMatch = body.match(/\*\*লিংক:\*\*\s*(\S+)/);
     const capMatch = body.match(/```\n([\s\S]*?)```/);
+    const vscore = vMatch ? vMatch[1].trim() : '';
     const source = srcMatch ? srcMatch[1].trim() : '';
     const link = linkMatch ? linkMatch[1].trim() : '';
     const cap = capMatch ? capMatch[1].trim() : '';
@@ -723,6 +763,7 @@ async function loadIssues(){
           <h3 class="news-title">${esc(it.title.replace(/^\[অনুমোদন\]\s*/,''))}</h3>
           <div class="news-meta">
             <span class="pill gold">#${it.number}</span>
+            ${vscore ? `<span class="pill warn">🔥 ${esc(vscore)}</span>` : ''}
             ${source ? `<span>📰 ${esc(source)}</span>` : ''}
             <span>🕒 ${esc(dt)}</span>
             ${link ? `<a href="${esc(link)}" target="_blank" rel="noopener">মূল খবর ↗</a>` : ''}
@@ -804,7 +845,30 @@ async function reviewIssue(num, label){
 }
 
 /* Status, Mode & Pause/Resume */
+function updatePeakBanner(){
+  const el = document.getElementById('peakStatus');
+  if (!el) return;
+  const now = new Date();
+  const bdMs = now.getTime() + (now.getTimezoneOffset() + 360) * 60000;
+  const bd = new Date(bdMs);
+  const cur = bd.getHours() * 60 + bd.getMinutes();
+  const wins = [
+    [480,630,'সকালের পিক (০৮:০০–১০:৩০)'],
+    [750,870,'দুপুরের পিক (১২:৩০–০২:৩০)'],
+    [1050,1170,'সন্ধ্যার পিক (০৫:৩০–০৭:৩০)'],
+    [1230,1410,'রাতের মেগা পিক (০৮:৩০–১১:৩০)']
+  ];
+  const hit = wins.find(w => cur >= w[0] && cur <= w[1]);
+  if (hit) {
+    el.innerHTML = `<span style="color:#86efac">● এখন পিক টাইম চলছে:</span> ${hit[2]}`;
+  } else {
+    const next = wins.find(w => cur < w[0]) || wins[0];
+    el.innerHTML = `<span style="color:#fcd34d">● এখন অফ-পিক সময়</span> — পরের পিক: ${next[2]}`;
+  }
+}
+
 async function loadStatus(){
+  updatePeakBanner();
   try {
     const v = await api('/actions/variables/POST_MODE');
     S.mode = (v && v.value === 'auto') ? 'auto' : 'approve';
@@ -904,6 +968,12 @@ async function loadConfig(){
   pickLink(c.link_placement || 'none', true);
   document.getElementById('cfgMaxDay').value = c.max_posts_per_day ?? 12;
   document.getElementById('cfgMaxRun').value = c.max_cards_per_run ?? 3;
+  document.getElementById('tglSched').classList.toggle('on', c.smart_schedule !== false);
+  document.getElementById('tglLow').classList.toggle('on', c.skip_low_value !== false);
+  document.getElementById('tglCap').classList.toggle('on', c.smart_caption !== false);
+  document.getElementById('tglTag').classList.toggle('on', c.smart_hashtags !== false);
+  document.getElementById('cfgGap').value = c.min_post_gap_minutes ?? 90;
+  document.getElementById('cfgAutoRun').value = c.max_auto_per_run ?? 1;
   renderSwatches();
   renderSources();
 }
@@ -930,6 +1000,13 @@ function renderSources(){
       <button type="button" class="toggle ${on?'on':''}" aria-label="${esc(src.name)}" onclick="toggleSource('${esc(src.id)}',this)"></button>
     </div>`;
   }).join('');
+}
+
+function toggleBool(key, el){
+  if (!S.cfg) return;
+  const on = !(S.cfg[key] !== false);
+  S.cfg[key] = on;
+  el.classList.toggle('on', on);
 }
 
 function toggleDesc(el){
@@ -963,6 +1040,8 @@ async function saveConfig(){
   S.cfg.hashtags = document.getElementById('cfgHash').value.trim();
   S.cfg.max_posts_per_day = Math.max(1, +document.getElementById('cfgMaxDay').value || 12);
   S.cfg.max_cards_per_run = Math.max(1, +document.getElementById('cfgMaxRun').value || 3);
+  S.cfg.min_post_gap_minutes = Math.max(15, +document.getElementById('cfgGap').value || 90);
+  S.cfg.max_auto_per_run = Math.max(1, +document.getElementById('cfgAutoRun').value || 1);
   try {
     const res = await api('/contents/bot/config.json', {
       method: 'PUT',
