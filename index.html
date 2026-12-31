@@ -882,7 +882,7 @@ async function refreshAll(){
   document.getElementById('subStatus').textContent = 'আপডেট হচ্ছে...';
   try {
     await Promise.all([loadIssues(), loadLocalFeed(), loadStatus(), loadConfig(), loadLogo(), loadRuns()]);
-    document.getElementById('subStatus').textContent = (S.mode === 'auto' ? 'অটো মোড চালু' : 'অনুমোদন মোড চালু') + ' · v15';
+    document.getElementById('subStatus').textContent = (S.mode === 'auto' ? 'অটো মোড চালু' : 'অনুমোদন মোড চালু') + ' · v16';
   } catch (e) {
     toast('⚠️ ' + e.message, 3500);
     document.getElementById('subStatus').textContent = 'রিফ্রেশ ব্যর্থ';
@@ -943,7 +943,10 @@ async function loadIssues(){
             ${hasApprove ? `<span class="pill ok">পোস্ট হচ্ছে...</span>` : ''}
           </div>
           ${cap ? `<div class="news-cap">${esc(cap)}</div>` : ''}
-          <button class="btn ghost" style="margin-bottom:8px;padding:9px 12px;font-size:.88rem" onclick="openEditor(${it.number})">✂️ ছবি ক্রপ / বদলান / ক্যাপশন এডিট</button>
+          <div class="btn-row" style="margin-bottom:8px">
+            <button class="btn ghost" style="padding:9px 10px;font-size:.84rem" onclick="openEditor(${it.number})">✂️ ক্রপ / এডিট</button>
+            <button class="btn ghost" style="padding:9px 10px;font-size:.84rem" onclick="downloadCard(${it.number},'${esc(fname)}')">⬇️ ডাউনলোড</button>
+          </div>
           <div class="btn-row">
             <button class="btn green" ${hasApprove?'disabled':''} onclick="reviewIssue(${it.number},'approve')">✅ পোস্ট করুন</button>
             <button class="btn red" onclick="reviewIssue(${it.number},'reject')">❌ বাদ দিন</button>
@@ -962,6 +965,31 @@ async function loadIssues(){
     }
     loadPrivateCardImage(it.number, fname);
   });
+}
+
+async function downloadCard(num, fname){
+  if (!fname) return toast('এই কার্ডের ছবি এখনো পাওয়া যায়নি');
+  try {
+    let url = S.imgUrls[fname];
+    if (!url) {
+      const res = await api(`/contents/cards/${encodeURIComponent(fname)}?ref=cards`, {
+        accept: 'application/vnd.github.raw',
+        raw: true
+      });
+      const blob = await res.blob();
+      url = URL.createObjectURL(blob);
+      S.imgUrls[fname] = url;
+    }
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `dhaka-radar-${num}.jpg`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    toast(`⬇️ dhaka-radar-${num}.jpg ডাউনলোড হয়েছে!`);
+  } catch (e) {
+    toast('❌ ডাউনলোড হয়নি: ' + e.message, 3500);
+  }
 }
 
 async function loadPrivateCardImage(num, fname){
