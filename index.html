@@ -844,19 +844,72 @@ async function loadPrivateCardImage(num, fname){
   }
 }
 
+async function deleteFileOnCards(fname){
+  if (!fname) return;
+  try {
+    const meta = await api(`/contents/cards/${encodeURIComponent(fname)}?ref=cards`);
+    await api(`/contents/cards/${encodeURIComponent(fname)}`, {
+      method: 'DELETE',
+      body: JSON.stringify({ message:`Delete rejected card ${fname}`, sha:meta.sha, branch:'cards' })
+    });
+    delete S.imgUrls[fname];
+  } catch {}
+}
+
+async function deleteIssueGraphQL(nodeId){
+  if (!nodeId) return false;
+  try {
+    const res = await fetch('https://api.github.com/graphql', {
+      method: 'POST',
+      headers: {
+        'Authorization': 'Bearer ' + S.token,
+        'Accept': 'application/vnd.github+json',
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        query: 'mutation($id:ID!){deleteIssue(input:{issueId:$id}){clientMutationId}}',
+        variables: { id: nodeId }
+      })
+    });
+    if (!res.ok) return false;
+    const j = await res.json();
+    return !j.errors;
+  } catch { return false; }
+}
+
 async function reviewIssue(num, label){
   const card = document.getElementById(`issue-${num}`);
   if (card) card.querySelectorAll('button').forEach(b=>b.disabled=true);
   try {
-    await api(`/issues/${num}/labels`, {
-      method: 'POST',
-      body: JSON.stringify({labels:[label]})
-    });
     if (label === 'reject') {
-      await api(`/issues/${num}`, {
-        method: 'PATCH',
-        body: JSON.stringify({state:'closed'})
-      });
+      const it = S.issues.find(i => i.number === num);
+      const body = (it && it.body) || '';
+      const imgMatch = body.match(/blob\/cards\/cards\/([^?)"\s]+)/);
+      const fname = imgMatch ? imgMatch[1] : '';
+      // ১. cards ব্র্যাঞ্চ থেকে কার্ডের ছবি ও মূল ছবি (raw-*) মুছে ফেলা
+      if (fname) {
+        await deleteFileOnCards(fname);
+        const base = fname.replace(/\.[^.]+$/, '');
+        for (const ext of ['.jpg','.webp','.png','.avif']) {
+          await deleteFileOnCards(`raw-${base}${ext}`);
+        }
+      }
+      // ২. GitHub Issue স্থায়ীভাবে ডিলিট করার চেষ্টা (GraphQL deleteIssue)
+      let deleted = false;
+      if (it && it.node_id) {
+        deleted = await deleteIssueGraphQL(it.node_id);
+      }
+      // ৩. ডিলিট পারমিশন না থাকলে reject লেবেল দিয়ে বন্ধ করে দেওয়া
+      if (!deleted) {
+        await api(`/issues/${num}/labels`, {
+          method: 'POST',
+          body: JSON.stringify({labels:['reject']})
+        });
+        await api(`/issues/${num}`, {
+          method: 'PATCH',
+          body: JSON.stringify({state:'closed'})
+        });
+      }
       S.issues = S.issues.filter(i => i.number !== num);
       if (card) card.remove();
       const badge = document.getElementById('pendingBadge');
@@ -864,8 +917,12 @@ async function reviewIssue(num, label){
       badge.classList.toggle('hide', S.issues.length === 0);
       document.getElementById('stPending').textContent = `${S.issues.length} টি`;
       if (!S.issues.length) loadIssues();
-      toast(`🗑️ #${num} স্থায়ীভাবে বাদ দেওয়া হয়েছে`);
+      toast(deleted ? `🗑️ #${num} ও এর ছবি GitHub থেকে পুরোপুরি মুছে ফেলা হয়েছে!` : `🗑️ #${num} বাতিল ও ছবি মুছে ফেলা হয়েছে!`, 3200);
     } else {
+      await api(`/issues/${num}/labels`, {
+        method: 'POST',
+        body: JSON.stringify({labels:[label]})
+      });
       toast(`✅ #${num} অনুমোদন হয়েছে — ১ মিনিটে পেজে পোস্ট হবে!`);
       const meta = card && card.querySelector('.news-meta');
       if (meta && !meta.querySelector('.pill.ok')) {
